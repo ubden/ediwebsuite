@@ -1,0 +1,26 @@
+# Push a tag such as v2.1.0 to publish a version. Installed copies find it within a day and offer it on the page "About".
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: node scripts/release.mjs
+      # Created with all files at once, so that no installed copy sees a version without its archive.
+      - run: gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/SHA256SUMS.txt --verify-tag --title "WebEDI Suite ${GITHUB_REF_NAME#v}" --notes-file release/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

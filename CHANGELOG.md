@@ -1,0 +1,15 @@
+# Changes
+
+The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
+
+## 2.0.0 - 2026-12-26
+
+A new program, written from scratch. It shares no code and no data format with version 1 (LogiTech VDA Suite), and does not take over its data.
+
+- **Messages:** VDA 4905, 4906, 4908, 4913, 4915, 4916 and EDIFACT (DELFOR, DELJIT, DESADV, INVOIC, ORDERS, ORDRSP, RECADV, APERAK, CONTRL) are recognised, explained field by field and checked. ASN, invoices and call-offs are also written.
+- **Work:** call-offs with changes and cumulative quantities, shipments with packing, delivery note, invoice and a check before sending.
+- **Labels:** GTL, VDA 4902 and OTL as PDF and ZPL, printing on network printers, reading by camera, picture or scanner.
+- **Connections:** OFTP2, AS2, SFTP, FTPS, e-mail, folder, webhook and a REST API, with retries and acknowledgements.
+- **Setup:** starts with one file, everything stays on the computer. Users and roles, an optional office network with HTTPS, encrypted backups, sample data.
+- **Languages:** Turkish, English and German.
+- **Updates:** the page *About* shows the version, the licence and the terms of use, and installs new versions from GitHub.

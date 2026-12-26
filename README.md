@@ -1,133 +1,150 @@
-<div align="center">
-  <img src="https://www.ubden.com/logo.png" alt="Ubden Logo" width="150" />
-  <h1>LogiTech VDA Suite</h1>
-  <p>
-    <strong>Otomotiv Sektörü İçin Kapsamlı VDA & EDI Çözümü</strong>
-  </p>
-  <p>
-    powered by <a href="https://www.ubden.com">Ubden®</a>
-  </p>
-</div>
+<img src="docs/images/en/banner.webp" alt="WebEDI Suite: EDI for automotive suppliers, on your own computer. Powered by Ubden®" width="100%">
 
----
+[![Version](https://img.shields.io/github/v/release/ubden/ediwebsuite?label=version&color=1f4b87)](https://github.com/ubden/ediwebsuite/releases/latest)
+[![Check](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml/badge.svg)](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml)
+[![Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-1f4b87)](LICENSE)
+[![Powered by Ubden®](https://img.shields.io/badge/powered%20by-Ubden%C2%AE-17325c)](https://www.ubden.com)
 
-## 🚀 Proje Hakkında
+[Türkçe](README.tr.md) · User interface in Turkish, English and German
 
-**LogiTech VDA Suite**, otomotiv tedarik zincirinin katı gereksinimlerini karşılamak üzere tasarlanmış, VDA (Verband der Automobilindustrie) standartlarına tam uyumlu, web tabanlı bir lojistik yönetim platformudur.
+WebEDI Suite reads the call-offs of your customers (VDA and EDIFACT), compares them with the last version, prepares shipments, prints
+transport labels, and sends despatch advices and invoices over OFTP2, AS2, SFTP, FTPS, e-mail, webhook or a plain folder.
+There is no cloud account and no database server. Your data stays on your computer.
 
-Bu çözüm, tedarikçilerin OEM ve Tier-1 müşterileriyle (Volkswagen, BMW, Mercedes-Benz vb.) olan veri ve mal akışını dijitalleştirir, hatasız etiketleme ve sevkiyat bildirimi (ASN) süreçlerini garanti eder.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/today-dark.webp">
+  <img src="docs/images/en/today.webp" alt="The page Today: due loadings, coming days and new call-offs" width="100%">
+</picture>
 
----
+## Install
 
-## 🏆 Desteklenen VDA Standartları
-
-Uygulama, otomotiv endüstrisinde zorunlu kılınan aşağıdaki standartları tam kapsamlı olarak destekler:
-
-### 🏷️ Etiketleme (Labeling) Standartları
-
-*   **VDA 4902 (Version 4):** Standart Taşıma Etiketi (Odette Transport Label).
-    *   **KLT (Kleinladungsträger):** Küçük yük taşıyıcıları için kutu etiketi.
-    *   **Palet Etiketi:** Master etiket ve karma yük (Mixed Load) desteği.
-    *   **Desteklenen Barkodlar:** Code 39 (Yüksek yoğunluklu), Code 128.
-    *   **Alanlar:** Warenempfänger, Abladestelle, Lieferschein-Nr (N), Sach-Nr (P), Menge (Q), vb.
-
-*   **VDA 4994 (GTL - Global Transport Label):** Yeni nesil karekodlu (DataMatrix / QR) küresel taşıma etiketi.
-*   **VDA 4906:** Otomotiv üreticileri için özel parça etiketleme standartları.
-
-### 📄 Veri Değişimi (EDI) Standartları
-
-*   **VDA 4913 (Lieferschein- und Transportdaten):**
-    *   Elektronik irsaliye ve sevkiyat bildirimi.
-    *   Eski nesil sistemlerle tam uyumlu metin tabanlı (Fixed-Length) veri yapısı.
-    *   Otomatik 711, 712, 713, 714 kayıt tiplerinin oluşturulması.
-
-*   **EDIFACT DESADV (Despatch Advice):**
-    *   D96A ve D01B versiyonları ile uyumlu uluslararası sevkiyat bildirimi.
-    *   Karmaşık paketleme hiyerarşisi (CPS segmentleri) desteği.
-
----
-
-## 🌟 Temel Özellikler
-
-### 1. Akıllı Etiket Motoru
-*   **Dinamik Render:** Etiketleri tarayıcıda anlık olarak oluşturur (SVG/Canvas).
-*   **Toplu İşlem:** Tek seferde yüzlerce etiketi seri numarası (Serial No) takibi ile oluşturur.
-*   **Hata Önleme:** Mükerrer seri numarası ve eksik veri kontrolü.
-*   **PDF Export:** Yüksek çözünürlüklü (300 DPI), A4 veya termal yazıcı uyumlu çıktı.
-
-### 2. Sipariş & Sevkiyat Yönetimi
-*   **Sipariş Entegrasyonu:** Müşteri siparişlerini (VDA 4905) sisteme aktarma.
-*   **Sevkiyat Planlama:** Siparişten sevkiyata (Order-to-Shipment) otomatik dönüşüm.
-*   **Paketleme Yönetimi:** Koli içi adet, net/brüt ağırlık hesaplamaları.
-
-### 3. Dijital İkiz & İzlenebilirlik
-*   Tüm etiket ve sevkiyatların dijital kayıtları saklanır.
-*   Geçmişe dönük etiket sorgulama ve yeniden yazdırma.
-
----
-
-## 📸 Ekran Görüntüleri
-
-### 📊 Dashboard
-VDA operasyonlarınızın kuş bakışı görünümü. Bekleyen siparişler ve sevkiyat durumları.
-![Dashboard](screenshoots/dashboard.png)
-
-### 🏷️ VDA 4902 Etiket Oluşturucu
-VDA standartlarına uygun, barkod doğrulama özellikli etiket tasarım ekranı.
-![Etiket Oluşturucu](screenshoots/label-generator.png)
-
-### 📦 Sipariş Yönetimi
-Müşteri siparişlerinin takibi ve bakiye yönetimi.
-![Sipariş Yönetimi](screenshoots/order-management.png)
-
-### 🚛 Sevkiyat Planlama
-Etiketlenen ürünlerin sevkiyat planına dönüştürülmesi.
-![Sevkiyat Oluşturucu](screenshoots/shiping-creator.png)
-
-### 📄 ASN (VDA 4913 / DESADV)
-Oluşturulan sevkiyat için tek tıkla EDI dosyası üretimi.
-![ASN Oluşturucu](screenshoots/asn-generator.png)
-
----
-
-## 💻 Demo Girişi
-
-Sistemi canlı test etmek için aşağıdaki bilgileri kullanabilirsiniz:
-
-| Rol | Kullanıcı Adı | Şifre |
+| | Windows | Linux and macOS |
 |---|---|---|
-| **Admin** | **demo@demo.com** | **demo** |
+| **1. Download** | `webedi-suite-….zip` from the [latest version](https://github.com/ubden/ediwebsuite/releases/latest) | `webedi-suite-….tar.gz` from the [latest version](https://github.com/ubden/ediwebsuite/releases/latest) |
+| **2. Unpack** | Right-click the file > *Properties* > *Unblock*, then *Extract All*, for example to `C:\WebEDI` | `tar -xzf webedi-suite-*.tar.gz` |
+| **3. Start** | Double-click `start.bat` | `./start.sh` in the new folder |
 
----
+The browser opens `http://localhost:4170`. Create your administrator, enter your company, done.
 
-## 🛠️ Kurulum ve Çalıştırma
+- **Node.js** 24.15 or newer is needed. If it is missing, the start script offers to download it into this folder. Nothing is
+  installed on the system.
+- **The first start** fetches the packages from registry.npmjs.org and takes about a minute. After that no internet connection is needed.
+- **To look around first**, choose the sample company in the setup. It sends nothing to the outside. The folder `samples` has invented
+  files of every kind to drop on the page.
 
-**Gereksinimler:** Node.js 18+
+With git: `git clone https://github.com/ubden/ediwebsuite.git`, then start it the same way.
 
-1.  **Projeyi Klonlayın:**
-    ```bash
-    git clone https://github.com/username/logitech-vda-suite.git
-    ```
+## Update
 
-2.  **Kurulum:**
-    ```bash
-    npm install
-    ```
+The program asks GitHub once a day whether there is a new version and shows it in the menu. An administrator installs it under
+**About > Update**:
 
-3.  **Başlatma:**
-    ```bash
-    npm run dev
-    ```
+1. The database is copied to `data/backups`.
+2. The new version is downloaded and its SHA-256 checksum compared with the one GitHub names.
+3. The program restarts with the new version. **If that does not start, the old one comes back by itself**, with its database.
 
----
+The daily check can be switched off under *Settings > General*. A folder made with git is updated with `git pull`.
+More in [Operation](docs/operation.md#update).
 
-## 🤝 İletişim ve Kurumsal Destek
+## What it does
 
-Bu proje **Ubden®** tarafından, otomotiv lojistiği uzmanlığı ile geliştirilmiştir.
-Özel entegrasyonlar (SAP, Oracle vb.) ve kurumsal lisanslama için bizimle iletişime geçin.
+### Explains every file
 
-🌐 **Web:** [www.ubden.com](https://www.ubden.com)
+Drop any file on the page, nothing has to be set up. Every record and field is explained, errors come with position and reason.
 
-<div align="center">
-  <sub>© 2025 Ubden® Tüm Hakları Saklıdır.</sub>
-</div>
+<img src="docs/images/en/lines.webp" alt="A VDA 4905 file, line by line, with one record opened" width="100%">
+
+### Turns call-offs into shipments
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/en/call-off.webp" alt="Cumulative demand against shipped quantity"></td>
+<td width="50%"><img src="docs/images/en/shipment.webp" alt="A shipment with pallets, boxes, despatch advice and documents"></td>
+</tr>
+<tr>
+<td>Dates, commitment zones, cumulative quantities, goods in transit and the difference to the last call-off.</td>
+<td>Packing proposal from the part master, a check before sending, delivery note and transport document as PDF.</td>
+</tr>
+</table>
+
+### Prints and reads labels
+
+GTL (VDA 4994), VDA 4902, Odette OTL and OTL3. As PDF, as ZPL file or straight to a printer on port 9100. Reads them back by camera,
+picture or USB scanner. The label, the despatch advice and the delivery note come from the same packing data, so they always agree.
+
+<img src="docs/images/en/labels.webp" alt="Labels of a shipment with a preview of a VDA 4902 label" width="100%">
+
+### And the rest
+
+| Topic | Scope |
+|---|---|
+| **Partners** | Wizard with presets, or take identifiers, plants, parts and boxes from a call-off file. A checklist shows what is missing before go-live |
+| **Connections** | OFTP2, AS2, SFTP, FTPS, e-mail, webhook, folder. The test shows each step (name, port, TLS, sign-in, file) in plain words |
+| **Invoices** | INVOIC from the shipment, comparison with self-billing (VDA 4908) |
+| **Integration** | REST API, signed webhooks, import from CSV and Excel with remembered columns |
+| **Operation** | Users with three roles, audit log, encrypted backup, office network with HTTPS |
+
+```mermaid
+flowchart LR
+  C([Customer]) -- "call-off: VDA 4905, DELFOR" --> K[Connection]
+  K --> R[Read and check] --> A[Call-offs] --> S[Shipment]
+  S --> L[Labels] & P[Delivery note]
+  S -- "VDA 4913, DESADV" --> Q[Queue with retries]
+  S --> I[Invoice] -- INVOIC --> Q
+  Q --> C
+  R <-- "REST, webhook, CSV" --> E[(Your ERP)]
+```
+
+### Formats
+
+| Format | Read | Write |
+|---|---|---|
+| VDA 4913 delivery note | yes | yes |
+| VDA 4905 call-off, 4915 short-term call-off | yes | engine only |
+| VDA 4916 sequenced call-off, 4906 invoice, 4908 self-billing | yes | no |
+| DELFOR D.96A, D.97A, D.04A (VDA 4984) | yes | engine only |
+| DELJIT D.96A, D.97A, D.04A, D.18A (VDA 4985, 4986) | yes | no |
+| DESADV D.96A, D.97A, D.07A, D.20B (VDA 4987) | yes | D.96A, D.07A, D.20B |
+| INVOIC D.96A, D.97A, D.01B, D.07A (VDA 4938) | yes | D.96A, D.07A |
+| ORDERS, ORDRSP, RECADV, APERAK D.96A, CONTRL | yes | CONTRL |
+
+"Engine only": `packages/core` can write it, the user interface has no screen for it. ANSI X12 is recognised but not read.
+
+## Please note before you go live
+
+- **Nothing here is certified.** Presets and labels follow public documents. Your customer decides whether a label or a
+  message is right, so send samples and get an approval.
+- **Not tested with a real customer connection, a real label printer or a hand scanner.** Barcodes were read back from pictures.
+  AS2 and OFTP2 were tested on one computer against the free mendelson programs, see [connections](docs/connections.md).
+- **Tried by hand on Windows only.** Linux and macOS use the same code. Please open an issue if something is wrong there.
+- **Label grids** come from the Odette documents LL08 v2.3 and OTL v1.4, not from VDA 4994 v2.0. No official small box
+  grid of VDA 4902 was found. The layout of the transport document (VDA 4939) is our own.
+- **No public connection data** was found for BMW logistics, Mercedes-Benz, the former PSA, TOFAŞ, Oyak Renault and Ford
+  Otosan. Use a general preset and the data your customer gives you.
+- **An EDI invoice does not replace an e-invoice** required by law, and a delivery note does not replace an e-despatch note.
+- Not included: AS4, X.400, sequenced deliveries (JIS), SAP IDoc, a visual mapping editor.
+
+More limits are listed in the [label](packages/label/README.md) and [protocol](packages/protocols/README.md) packages.
+
+## Documentation
+
+- [Connections](docs/connections.md): OFTP2, AS2 and the others, ports, certificates
+- [Operation](docs/operation.md): office network, automatic start, backup, update, moving to another computer
+- [REST API and webhooks](docs/api.md)
+- [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [research notes with sources](docs/research/)
+
+## Licence and terms
+
+WebEDI Suite is free software under the [Apache License 2.0](LICENSE): use it, change it and pass it on, also in business. It comes without
+warranty. Please read the [terms of use](docs/terms.md). They explain what is up to you and which data leaves your computer.
+
+Packages of others and their licences: [THIRD-PARTY.md](THIRD-PARTY.md). VDA, Odette and UN/CEFACT documents are the property of their
+publishers and are not part of this project. Names of companies are used only to say which public guideline a preset follows.
+
+The program before this one, LogiTech VDA Suite, is still available as [version 1](https://github.com/ubden/ediwebsuite/tree/v1).
+
+## Powered by Ubden®
+
+Software, IT consulting and cyber security since 2012.
+
+**[www.ubden.com](https://www.ubden.com)** · [support@ubden.com](mailto:support@ubden.com) · [Report a problem](https://github.com/ubden/ediwebsuite/issues)

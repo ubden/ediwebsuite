@@ -1,0 +1,64 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/600.css';
+
+/* Colours come from the shop floor: the blue of KLT boxes, white label stock, the orange of a call-off that needs attention. */
+:root {
+  color-scheme: light;
+  --bg: #eceff4; --surface: #ffffff; --sunken: #f5f7fa; --ink: #15202e; --muted: #566375; --line: #d3dae4; --line-strong: #a9b5c5;
+  --brand: #1f4b87; --brand-hover: #193d6f; --brand-ink: #ffffff; --brand-text: #1f4b87; --brand-soft: #e2ebf7; --side: #17325c; --side-ink: #c9d6ea; --side-active: #25497f;
+  --ok: #19703f; --ok-soft: #dff2e7; --warn: #985800; --warn-soft: #ffeed3; --err: #b3261e; --err-soft: #fce4e2; --hot: #e07a00; --chart-a: #2f66b5; --chart-b: #e07a00;
+  --shadow: 0 1px 2px rgb(21 32 46 / 0.06), 0 6px 20px rgb(21 32 46 / 0.06);
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0c131c; --surface: #141d29; --sunken: #101823; --ink: #e5ebf3; --muted: #94a3b7; --line: #273447; --line-strong: #41526a;
+  --brand: #3569b1; --brand-hover: #417bca; --brand-ink: #ffffff; --brand-text: #8fb6ee; --brand-soft: #1c2f4b; --side: #0f1d33; --side-ink: #a9bad3; --side-active: #1d3557;
+  --ok: #6fd39b; --ok-soft: #14321f; --warn: #f4b860; --warn-soft: #38270c; --err: #ff9a92; --err-soft: #401a18; --hot: #ff9d2e; --chart-a: #5b8fd9; --chart-b: #d97a10;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.3);
+}
+@theme inline {
+  --font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --color-bg: var(--bg); --color-surface: var(--surface); --color-sunken: var(--sunken); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line); --color-line-strong: var(--line-strong);
+  --color-brand: var(--brand); --color-brand-hover: var(--brand-hover); --color-brand-ink: var(--brand-ink); --color-brand-text: var(--brand-text); --color-brand-soft: var(--brand-soft);
+  --color-side: var(--side); --color-side-ink: var(--side-ink); --color-side-active: var(--side-active);
+  --color-ok: var(--ok); --color-ok-soft: var(--ok-soft); --color-warn: var(--warn); --color-warn-soft: var(--warn-soft); --color-err: var(--err); --color-err-soft: var(--err-soft); --color-hot: var(--hot); --color-chart-a: var(--chart-a); --color-chart-b: var(--chart-b);
+  --shadow-card: var(--shadow);
+}
+@layer base {
+  * { border-color: var(--line); }
+  html { font-size: 14px; }
+  body { @apply bg-bg font-sans text-ink antialiased; font-feature-settings: 'ss01', 'zero'; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, select, summary, [role='button'], label:has(input[type='checkbox']), label:has(input[type='radio']) { cursor: pointer; }
+  button:disabled, select:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+  ::selection { background: var(--brand-soft); }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+}
+@layer components {
+  .num { font-variant-numeric: tabular-nums; }
+  .code { font-family: var(--font-mono); font-size: 0.95em; letter-spacing: -0.01em; }
+  .input { @apply w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-ink placeholder:text-muted/70 focus:border-brand-text focus:outline-2 focus:outline-offset-0 focus:outline-brand-text/35 disabled:bg-sunken disabled:text-muted; min-height: 2.35rem; }
+  .input[aria-invalid='true'] { border-color: var(--err); }
+  textarea.input { min-height: 5rem; }
+  .check { @apply size-4 shrink-0 accent-brand; }
+  /* Cells of a transport label: a small title in the corner, the value large below it. */
+  .cells { @apply grid overflow-hidden rounded-md border border-line-strong bg-surface; gap: 1px; }
+  /* The line comes from the cells, so an unfinished row stays blank. */
+  .cells > * { box-shadow: 0 0 0 1px var(--color-line-strong); }
+  .cell { @apply flex min-w-0 flex-col gap-0.5 bg-surface px-2.5 pt-1.5 pb-2; }
+  .cell > dt { @apply text-[0.78rem] leading-tight text-muted; }
+  .cell > dd { @apply min-w-0 text-[1.05rem] leading-snug font-semibold break-words; }
+  .table { @apply w-full border-collapse text-left; }
+  .table th { @apply border-b border-line-strong px-3 py-2 text-[0.85rem] font-medium whitespace-nowrap text-muted; }
+  .table td { @apply border-b border-line px-3 py-2 align-top; }
+  .table tbody tr:last-child td { @apply border-b-0; }
+  .table.rows-link tbody tr { @apply cursor-pointer hover:bg-sunken; }
+  .right { text-align: right; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes spin { to { transform: rotate(1turn); } }
+.rise { animation: rise 160ms ease-out; }

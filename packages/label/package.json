@@ -1,0 +1,24 @@
+{
+  "name": "@webedi/label",
+  "version": "2.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Automotive transport labels: GTL, VDA 4902, Odette OTL. Layout, SVG, PDF, ZPL, scan decoding.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts",
+    "./fonts/*": "./fonts/*"
+  },
+  "dependencies": {
+    "bwip-js": "^4.11.4",
+    "pdfkit": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "^0.17.7",
+    "zxing-wasm": "^3.1.9",
+    "zpl-renderer-js": "^5.0.0",
+    "pngjs": "^7.0.0",
+    "@expo-google-fonts/roboto-condensed": "^0.4.2"
+  }
+}

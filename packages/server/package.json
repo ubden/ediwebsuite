@@ -1,0 +1,36 @@
+{
+  "name": "@webedi/server",
+  "version": "2.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Local server, database, queue and connections",
+  "main": "./src/main.ts",
+  "dependencies": {
+    "@webedi/core": "*",
+    "@webedi/label": "*",
+    "@webedi/protocols": "*",
+    "fastify": "^5.12.10",
+    "@fastify/static": "^11.0.0",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/cookie": "^11.1.6",
+    "zod": "^4.6.7",
+    "ssh2-sftp-client": "^13.0.1",
+    "basic-ftp": "^6.2.8",
+    "nodemailer": "^11.2.1",
+    "imapflow": "^2.15.2",
+    "mailparser": "^3.15.12",
+    "chokidar": "^6.0.1",
+    "write-excel-file": "^4.1.23",
+    "pdfkit": "^0.21.0"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.10.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/ssh2": "^1.15.6",
+    "@types/ssh2-sftp-client": "^9.0.6",
+    "ftp-srv": "^4.6.3",
+    "smtp-server": "^3.23.2",
+    "ssh2": "^1.17.0"
+  }
+}
