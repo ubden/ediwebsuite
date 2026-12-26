@@ -1,6 +1,6 @@
 {
   "name": "webedi-suite",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Local-first EDI management for automotive suppliers: VDA, EDIFACT, transport labels, OFTP2, AS2",
   "license": "Apache-2.0",

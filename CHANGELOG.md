@@ -2,6 +2,10 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
+## 2.0.1 - 2026-12-26
+
+- **Fixed:** on some Windows computers the program refused servers whose certificate is in order, with `UNABLE_TO_GET_ISSUER_CERT`. This stopped updates from the page *About* and could stop connections (AS2, OFTP2, FTPS, e-mail, webhook). Where 2.0.0 reports this, stop the program, unpack the archive of 2.0.1 over its folder and start it again. The folder `data` stays as it is.
+
 ## 2.0.0 - 2026-12-26
 
 A new program, written from scratch. It shares no code and no data format with version 1 (LogiTech VDA Suite), and does not take over its data.

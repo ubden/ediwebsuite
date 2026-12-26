@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { startApp } from './app.ts';
 import type { App } from './app.ts';
 import { fileLog } from './log.ts';
+import { trustCompleteChains } from './trust.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dataDir = resolve(process.env.WEBEDI_DATA ?? `${root}data`);
@@ -40,4 +41,5 @@ process.on('SIGINT', end).on('SIGTERM', end).on('SIGHUP', end).on('message', (m)
 // The start script is gone, so nobody could stop or update this process any more.
 if (launcher) process.on('disconnect', end);
 process.on('unhandledRejection', (e) => log.error(e, 'unhandled'));
+try { trustCompleteChains(); } catch (e) { log.error(e, 'Trusted authorities'); }
 await start().catch(fail);
