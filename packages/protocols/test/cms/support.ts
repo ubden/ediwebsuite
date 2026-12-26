@@ -8,8 +8,8 @@ const run = (...args: string[]) => spawnSync('openssl', args, { encoding: 'utf8'
 const version = run('version').stdout ?? '';
 
 export const hasOpenssl = /^OpenSSL 3\./.test(version);
-/** Builds without zlib do not know the option at all. */
-export const hasOpensslZlib = hasOpenssl && /^\s*-compress/m.test(run('cms', '-help').stderr ?? '');
+/** Some builds without zlib still list the option, so OpenSSL has to compress something. */
+export const hasOpensslZlib = hasOpenssl && spawnSync('openssl', ['cms', '-compress', '-binary', '-outform', 'DER'], { input: 'x' }).status === 0;
 export const hasLegacyProvider = hasOpenssl && run('list', '-providers', '-provider', 'legacy', '-provider', 'default').stdout.includes('legacy');
 
 export class Sandbox {
