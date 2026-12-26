@@ -85,14 +85,14 @@ picture or USB scanner. The label, the despatch advice and the delivery note com
 | **Operation** | Users with three roles, audit log, encrypted backup, office network with HTTPS |
 
 ```mermaid
-flowchart LR
-  C([Customer]) -- "call-off: VDA 4905, DELFOR" --> K[Connection]
-  K --> R[Read and check] --> A[Call-offs] --> S[Shipment]
-  S --> L[Labels] & P[Delivery note]
-  S -- "VDA 4913, DESADV" --> Q[Queue with retries]
-  S --> I[Invoice] -- INVOIC --> Q
-  Q --> C
+flowchart TB
+  C([Customer]) -- "VDA 4905, DELFOR" --> R[Read and check]
   R <-- "REST, webhook, CSV" --> E[(Your ERP)]
+  R --> A[Call-offs] --> S[Shipment]
+  S --> L[Labels, delivery note]
+  S --> D["Despatch advice: VDA 4913, DESADV"]
+  S --> I["Invoice: INVOIC"]
+  D & I --> Q([Customer])
 ```
 
 ### Formats

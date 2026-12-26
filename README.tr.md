@@ -83,14 +83,14 @@ USB okuyucuyla geri okur. Etiket, sevk bildirimi ve irsaliye aynı paketleme ver
 | **İşletme** | Üç yetkili kullanıcılar, denetim kaydı, şifreli yedek, HTTPS ile ofis ağı |
 
 ```mermaid
-flowchart LR
-  C([Müşteri]) -- "çağrı: VDA 4905, DELFOR" --> K[Bağlantı]
-  K --> R[Oku ve denetle] --> A[Çağrılar] --> S[Sevkiyat]
-  S --> L[Etiketler] & P[İrsaliye]
-  S -- "VDA 4913, DESADV" --> Q[Yeniden deneyen kuyruk]
-  S --> I[Fatura] -- INVOIC --> Q
-  Q --> C
+flowchart TB
+  C([Müşteri]) -- "VDA 4905, DELFOR" --> R[Oku ve denetle]
   R <-- "REST, webhook, CSV" --> E[(ERP'niz)]
+  R --> A[Çağrılar] --> S[Sevkiyat]
+  S --> L[Etiketler, irsaliye]
+  S --> D["Sevk bildirimi: VDA 4913, DESADV"]
+  S --> I["Fatura: INVOIC"]
+  D & I --> Q([Müşteri])
 ```
 
 ### Biçimler
