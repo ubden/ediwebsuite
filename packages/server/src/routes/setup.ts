@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { createBackup, prepareRestore } from '../backup.ts';
 import { audit, company, stamp } from '../context.ts';
-import { idOf, nothing, values } from '../http.ts';
-import type { Router } from '../http.ts';
+import { idOf, nothing, values } from '../router.ts';
+import type { Router } from '../router.ts';
 import { importRows } from '../importRows.ts';
 import type { ImportTable } from '../importRows.ts';
 import { createPartner, draftFromMessage, progress } from '../onboarding.ts';

@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx", "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"], "types": ["node", "vite/client"] },
+  "include": ["src", "vite.config.ts", "check.ts"]
+}

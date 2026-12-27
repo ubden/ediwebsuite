@@ -42,12 +42,6 @@ export const stopTransfers = (ctx: Ctx): void => controller(ctx).abort();
 
 // ------------------------------------------------------------ callers nobody knows
 
-/** Where partners reach our AS2 port, as far as the settings tell. */
-export function ownAs2Url(ctx: Ctx): string | undefined {
-  const n = getSetting<{ publicHost?: string; as2Listen?: boolean; as2Port: number; as2Tls?: boolean }>(ctx, 'network');
-  return n.as2Listen && n.publicHost ? `${n.as2Tls ? 'https' : 'http'}://${n.publicHost}:${n.as2Port}/as2` : undefined;
-}
-
 export interface Stranger { at: string; code: string; detail: string }
 const hour = 3_600_000; const seen = new WeakMap<Ctx, Map<string, number>>(); const strangers = new WeakMap<Ctx, Stranger[]>();
 /** True once per hour and key. Somebody who invents keys gets at most 200 lines per hour. */

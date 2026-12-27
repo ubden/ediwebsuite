@@ -40,7 +40,7 @@ export function Setup() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center gap-5 p-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3"><img src="/icon.svg" alt="" className="size-10" /><div><h1 className="text-[1.5rem] leading-tight font-semibold">WebEDI Suite</h1><p className="text-muted">{t('Kurulum üç adım sürer.|The setup takes three steps.|Die Einrichtung dauert drei Schritte.')}</p></div></div>
+        <div className="flex items-center gap-3"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-10" /><div><h1 className="text-[1.5rem] leading-tight font-semibold">WebEDI Suite</h1><p className="text-muted">{t('Kurulum üç adım sürer.|The setup takes three steps.|Die Einrichtung dauert drei Schritte.')}</p></div></div>
         <LanguageRow />
       </div>
       <ol className="flex gap-2">{titles.map((x, i) => <li key={x} aria-current={i === step ? 'step' : undefined} className={`flex-1 border-t-3 pt-1.5 text-[0.95rem] ${i <= step ? 'border-brand font-medium' : 'border-line-strong text-muted'}`}>{t(x)}</li>)}</ol>

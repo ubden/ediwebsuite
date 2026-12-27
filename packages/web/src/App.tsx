@@ -39,7 +39,7 @@ export function App() {
       if (!s.setUp) return <Setup />;
       if (!s.user) return <Login company={s.company} />;
       return (
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <Top />
           <Shell state={s}>
             <Suspense fallback={<Spinner />}>

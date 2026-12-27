@@ -1,16 +1,26 @@
 import { Download, Printer as PrinterIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { ApiError } from '../api.ts';
 import { request, refresh, useAction, useApi } from '../api.ts';
 import { t } from '../i18n.ts';
-import { Button, Choice, Dialog, TextInput } from '../ui/kit.tsx';
+import { Button, Choice, Dialog, Notice, Spinner, TextInput } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
 export interface PrintJob { shipmentId?: number; serials?: string[]; items?: { template: string; data: object }[]; count: number }
 type Target = 'pdf' | 'zpl' | 'printer';
 interface Printer { name: string; dpi: string }
 
+/** `url` is an address of the server or a file made here. */
 export function PdfDialog({ url, title, onClose, name }: { url: string | undefined; title: string; onClose: () => void; name: string }) {
-  return <Dialog wide open={url !== undefined} onClose={onClose} title={title} footer={<><a href={url} download={name} className="contents"><Button icon={Download}>{t('İndir|Download|Herunterladen')}</Button></a><Button look="primary" onClick={onClose}>{t('Kapat|Close|Schließen')}</Button></>}>{url && <iframe title={title} src={url} className="h-[68vh] w-full rounded border border-line-strong" />}</Dialog>;
+  const [file, setFile] = useState<string>(); const [problem, setProblem] = useState<ApiError>(); const made = url?.startsWith('blob:'); const shown = made ? url : file;
+  // Fetched like everything else, so that a problem is a sentence and not raw data in the frame.
+  useEffect(() => {
+    if (!url || made) return;
+    let own: string | undefined; let gone = false;
+    request(url).then((r) => r.blob()).then((b) => { if (!gone) setFile((own = URL.createObjectURL(b))); }).catch((e: ApiError) => { if (!gone) setProblem(e); });
+    return () => { gone = true; if (own) URL.revokeObjectURL(own); setFile(undefined); setProblem(undefined); };
+  }, [url]);
+  return <Dialog wide open={url !== undefined} onClose={onClose} title={title} footer={<><a href={shown} download={name} className="contents"><Button icon={Download} disabled={!shown}>{t('İndir|Download|Herunterladen')}</Button></a><Button look="primary" onClick={onClose}>{t('Kapat|Close|Schließen')}</Button></>}>{shown ? <iframe title={title} src={shown} className="h-[68vh] w-full rounded border border-line-strong" /> : problem ? <Notice tone="err">{t(problem.text)}</Notice> : <Spinner />}</Dialog>;
 }
 
 export function PrintDialog({ job, onClose }: { job: PrintJob | undefined; onClose: () => void }) {

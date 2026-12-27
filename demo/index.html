@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Nothing that is dropped into the demo can leave the browser: this page may only talk to its own address. -->
+    <meta http-equiv="content-security-policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#17325c" />
+    <meta name="description" content="Demo of WebEDI Suite: VDA and EDIFACT messages, call-offs, shipments, GTL, OTL and VDA 4902 labels. Runs inside your browser." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>WebEDI Suite · Demo</title>
+  </head>
+  <body>
+    <div id="demo" role="note" hidden></div>
+    <div id="root">
+      <p class="demo-start"><img src="/icon.svg" alt="" width="56" height="56" />WebEDI Suite · Demo<noscript>JavaScript is needed.</noscript></p>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

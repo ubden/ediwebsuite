@@ -19,7 +19,7 @@ export function AboutPage() {
     <Page title={t('Hakkında|About|Über WebEDI Suite')}>
       <section className="mb-5 overflow-hidden rounded-lg bg-side text-white shadow-card">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 sm:px-7 sm:py-8">
-          <img src="/icon.svg" alt="" className="size-16 rounded-xl bg-white p-2" />
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-16 rounded-xl bg-white p-2" />
           <div className="min-w-0 flex-1 basis-80">
             <p className="text-[1.9rem] leading-tight font-semibold tracking-tight">WebEDI Suite</p>
             <p className="mt-1.5 max-w-[60ch] text-[1.05rem] text-side-ink">{t('Otomotiv tedarikçileri için çağrıdan etikete, sevk bildiriminden faturaya. Kendi bilgisayarınızda çalışır.|From the call-off to the label, from the despatch advice to the invoice, for automotive suppliers. Runs on your own computer.|Vom Lieferabruf bis zum Etikett, vom Lieferavis bis zur Rechnung, für Automobilzulieferer. Läuft auf Ihrem eigenen Computer.')}</p>

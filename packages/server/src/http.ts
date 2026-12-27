@@ -7,64 +7,15 @@ import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import fastify from 'fastify';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { z } from 'zod';
-import type { ZodType } from 'zod';
-import { mayActAs, sessionUser, tokenActor } from './auth.ts';
-import type { Role, User } from './auth.ts';
+import type { FastifyInstance } from 'fastify';
 import { getSetting } from './context.ts';
-import type { Actor, Ctx } from './context.ts';
+import type { Ctx } from './context.ts';
 import type { Allowed } from './lan.ts';
+import { Router, answerTo } from './router.ts';
 import { UserError, errorText } from './texts.ts';
 import { registerRoutes } from './routes/index.ts';
 
-/** With the port: cookies are shared by all ports of a host, and two installations must not sign each other out. */
-export const cookieName = (req: FastifyRequest): string => `webedi-${req.socket.localPort}`;
 const webDir = fileURLToPath(new URL('../../web/dist/', import.meta.url));
-
-export interface Call<B = unknown> { ctx: Ctx; actor: Actor; user?: User; params: Record<string, string>; query: Record<string, string>; body: B; req: FastifyRequest; reply: FastifyReply }
-type Handler<B> = (c: Call<B>) => unknown;
-type Need = Role | 'public';
-
-/** Short way to declare a route with its role and the shape of its body. */
-export class Router {
-  readonly app: FastifyInstance; readonly ctx: Ctx;
-  constructor(app: FastifyInstance, ctx: Ctx) { this.app = app; this.ctx = ctx; }
-  #add(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, need: Need, schema: ZodType | undefined, handler: Handler<never>): void {
-    this.app.route({
-      method, url,
-      handler: async (req, reply) => {
-        const { actor, user } = identify(this.ctx, req, need);
-        const body = schema ? schema.parse(req.body ?? {}) : req.body;
-        const result = await handler({ ctx: this.ctx, actor, ...(user ? { user } : {}), params: req.params as Record<string, string>, query: req.query as Record<string, string>, body: body as never, req, reply });
-        return result === undefined && !reply.sent ? reply.code(204).send() : result;
-      },
-    });
-  }
-  get(url: string, need: Need, handler: Handler<unknown>): void { this.#add('GET', url, need, undefined, handler as Handler<never>); }
-  post<T>(url: string, need: Need, schema: ZodType<T>, handler: Handler<T>): void { this.#add('POST', url, need, schema, handler as Handler<never>); }
-  put<T>(url: string, need: Need, schema: ZodType<T>, handler: Handler<T>): void { this.#add('PUT', url, need, schema, handler as Handler<never>); }
-  delete(url: string, need: Need, handler: Handler<unknown>): void { this.#add('DELETE', url, need, undefined, handler as Handler<never>); }
-}
-export const values = z.record(z.string(), z.unknown());
-export const nothing = z.unknown();
-/** Number in a path. */
-export const idOf = (v: string | undefined): number => { const n = Number(v); if (!Number.isInteger(n) || n < 1) throw new UserError('not-found', {}, 404); return n; };
-
-function identify(ctx: Ctx, req: FastifyRequest, need: Need): { actor: Actor; user?: User } {
-  const bearer = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
-  if (bearer) {
-    const actor = tokenActor(ctx, bearer);
-    if (!actor) throw new UserError('signed-out', {}, 401);
-    if (need !== 'public' && !mayActAs(actor.role, need)) throw new UserError('no-right', {}, 403);
-    return { actor };
-  }
-  const token = req.cookies[cookieName(req)]; const user = token ? sessionUser(ctx, token) : undefined;
-  if (need === 'public') return user ? { user, actor: { name: user.login, userId: user.id, role: user.role } } : { actor: { name: '-', role: 'viewer' } };
-  if (!user) throw new UserError('signed-out', {}, 401);
-  if (!mayActAs(user.role, need)) throw new UserError('no-right', {}, 403);
-  return { user, actor: { name: user.login, userId: user.id, role: user.role } };
-}
 
 /** Names this computer may be called by. Anything else is an attack through a foreign DNS name. */
 function ownNames(ctx: Ctx, lan: boolean): Set<string> {
@@ -107,8 +58,7 @@ export async function createHttp(ctx: Ctx, options: HttpOptions = {}): Promise<F
   });
 
   app.setErrorHandler((e: Error & { statusCode?: number; code?: string }, req, reply) => {
-    if (e instanceof UserError) return reply.code(e.status).send({ code: e.code, text: e.text ?? errorText(e.code, e.params), ...(e.fields ? { fields: e.fields } : {}) });
-    if (e instanceof z.ZodError) return reply.code(400).send({ code: 'bad-request', text: errorText('bad-request', { detail: e.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }) });
+    const known = answerTo(e); if (known) return reply.code(known.status).send(known.body);
     if (e.code === 'FST_REQ_FILE_TOO_LARGE') return reply.code(413).send({ code: 'too-large', text: errorText('too-large', { max: maxMb }) });
     if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ code: 'bad-request', text: errorText('bad-request', { detail: e.message }) });
     ctx.log.error(e, `${req.method} ${req.url}`);

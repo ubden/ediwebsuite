@@ -1,7 +1,7 @@
 /** Licence, terms of use, and new versions. */
 import { readFileSync } from 'node:fs';
-import { nothing } from '../http.ts';
-import type { Router } from '../http.ts';
+import { nothing } from '../router.ts';
+import type { Router } from '../router.ts';
 import { UserError } from '../texts.ts';
 import { lookForUpdate, startUpdate, updateState } from '../updates.ts';
 

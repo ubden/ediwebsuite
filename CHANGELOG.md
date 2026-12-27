@@ -2,6 +2,12 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
+## Not published yet
+
+- **New:** a [demo](https://ubden.github.io/ediwebsuite/) that runs the program inside the browser.
+- **Fixed:** the pages of a shipment and an invoice kept showing "Sending" after the message had gone out, until they were opened again.
+- **Fixed:** a problem while making a PDF document is shown as a sentence and not as raw data.
+
 ## 2.0.1 - 2026-12-26
 
 - **Fixed:** on some Windows computers the program refused servers whose certificate is in order, with `UNABLE_TO_GET_ISSUER_CERT`. This stopped updates from the page *About* and could stop connections (AS2, OFTP2, FTPS, e-mail, webhook). Where 2.0.0 reports this, stop the program, unpack the archive of 2.0.1 over its folder and start it again. The folder `data` stays as it is.

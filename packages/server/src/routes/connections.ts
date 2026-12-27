@@ -2,8 +2,8 @@
 import { z } from 'zod';
 import { audit, stamp } from '../context.ts';
 import { deleteCertificate, exportCertificate, generateOwnCertificate, importCertificate, listCertificates, renameCertificate } from '../certificates.ts';
-import { idOf, nothing } from '../http.ts';
-import type { Router } from '../http.ts';
+import { idOf, nothing } from '../router.ts';
+import type { Router } from '../router.ts';
 import { needRow, saveRow, shown } from '../master.ts';
 import { parameterSheet } from '../sheet.ts';
 import { certificateId } from '@webedi/protocols';

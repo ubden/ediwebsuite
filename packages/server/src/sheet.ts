@@ -2,10 +2,9 @@
 import { l } from '@webedi/core';
 import type { L10n } from '@webedi/core';
 import { listCertificates } from './certificates.ts';
-import { company, getSetting } from './context.ts';
+import { company, getSetting, ownAs2Url } from './context.ts';
 import type { Ctx } from './context.ts';
 import { needRow, rowOf } from './master.ts';
-import { ownAs2Url } from './transport/as2-oftp2-common.ts';
 
 export interface SheetRow { label: L10n; value: string | L10n; /** Something is not set yet. */ missing?: boolean }
 export interface Sheet { rows: SheetRow[]; certificateIds: number[] }

@@ -1,5 +1,6 @@
 <img src="docs/images/en/banner.webp" alt="WebEDI Suite: EDI for automotive suppliers, on your own computer. Powered by Ubden®" width="100%">
 
+[![Live demo](https://img.shields.io/badge/live_demo-open-e07a00)](https://ubden.github.io/ediwebsuite/?lang=en)
 [![Version](https://img.shields.io/github/v/release/ubden/ediwebsuite?label=version&color=1f4b87)](https://github.com/ubden/ediwebsuite/releases/latest)
 [![Check](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml/badge.svg)](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml)
 [![Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-1f4b87)](LICENSE)
@@ -10,6 +11,10 @@
 WebEDI Suite reads the call-offs of your customers (VDA and EDIFACT), compares them with the last version, prepares shipments, prints
 transport labels, and sends despatch advices and invoices over OFTP2, AS2, SFTP, FTPS, e-mail, webhook or a plain folder.
 There is no cloud account and no database server. Your data stays on your computer.
+
+**[Try it in your browser](https://ubden.github.io/ediwebsuite/?lang=en)**, without an installation. The demo runs the program inside the tab, with
+invented companies: nothing you enter leaves the tab, and reloading starts over. Connections are simulated. Backups, updates and
+certificates only work in the installed program.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/en/today-dark.webp">

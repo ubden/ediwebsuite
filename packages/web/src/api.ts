@@ -54,7 +54,8 @@ export function useAction<A = void, R = unknown>(run: (a: A) => Promise<R>, o: {
 
 const stale: Record<LiveEvent['type'], string[]> = {
   update: ['/api/update', '/api/state'],
-  message: ['/api/messages', '/api/today'], job: ['/api/jobs', '/api/today', '/api/connections', '/api/messages'], connection: ['/api/partners', '/api/connections', '/api/today', '/api/master/connections', '/api/jobs'],
+  // The pages of a shipment and an invoice show how their message is doing.
+  message: ['/api/messages', '/api/today', '/api/shipments', '/api/invoices'], job: ['/api/jobs', '/api/today', '/api/connections', '/api/messages'], connection: ['/api/partners', '/api/connections', '/api/today', '/api/master/connections', '/api/jobs'],
   'call-off': ['/api/call-offs', '/api/today'], shipment: ['/api/shipments', '/api/today', '/api/call-offs'], invoice: ['/api/invoices', '/api/today', '/api/shipments'], master: ['/api/partners', '/api/master', '/api/settings', '/api/certificates', '/api/state', '/api/call-offs', '/api/today', '/api/labels/printers'],
 };
 /** Keeps the screen up to date. Returns false while the server cannot be reached. */

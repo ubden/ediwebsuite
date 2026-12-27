@@ -1,5 +1,6 @@
 <img src="docs/images/tr/banner.webp" alt="WebEDI Suite: otomotiv tedarikçileri için, kendi bilgisayarınızda EDI. Powered by Ubden®" width="100%">
 
+[![Canlı demo](https://img.shields.io/badge/canl%C4%B1_demo-a%C3%A7-e07a00)](https://ubden.github.io/ediwebsuite/?lang=tr)
 [![Sürüm](https://img.shields.io/github/v/release/ubden/ediwebsuite?label=s%C3%BCr%C3%BCm&color=1f4b87)](https://github.com/ubden/ediwebsuite/releases/latest)
 [![Denetim](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml/badge.svg)](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml)
 [![Apache-2.0](https://img.shields.io/badge/lisans-Apache--2.0-1f4b87)](LICENSE)
@@ -10,6 +11,10 @@
 WebEDI Suite müşterinizin çağrılarını (VDA ve EDIFACT) okur, bir önceki sürümle karşılaştırır, sevkiyatı hazırlar, etiket basar.
 Sevk bildirimini ve faturayı OFTP2, AS2, SFTP, FTPS, e-posta, webhook ya da düz bir klasörle gönderir.
 Bulut hesabı ve veritabanı sunucusu gerekmez. Verileriniz bilgisayarınızda kalır.
+
+**[Tarayıcınızda deneyin](https://ubden.github.io/ediwebsuite/?lang=tr)**, kurulum gerekmez. Demo, programı uydurma firmalarla sekmenin içinde
+çalıştırır: yazdıklarınız sekmeden dışarı çıkmaz, sayfa yenilenince baştan başlar. Bağlantılar taklittir. Yedekleme, güncelleme ve
+sertifikalar yalnızca kurulu programda çalışır.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tr/today-dark.webp">

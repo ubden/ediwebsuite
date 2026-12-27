@@ -1,0 +1,16 @@
+/* The program fills the window. Here it shares it with the line about the demo. */
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; }
+#root { flex: 1; min-height: 0; overflow-y: auto; }
+#root > .h-dvh { height: 100%; }
+#root > .min-h-dvh { min-height: 100%; }
+#demo:not([hidden]) { display: flex; align-items: center; gap: 0.25rem 0.9rem; padding: 0.4rem 0.9rem 0.4rem 1.25rem; background: #ffd9a3; color: #2b1a02; font-size: 0.95rem; line-height: 1.35; }
+#demo p { flex: 1; margin: 0; }
+#demo select { flex: none; min-height: 2rem; padding: 0 0.4rem; border: 1px solid rgb(43 26 2 / 0.45); border-radius: 0.35rem; background: #fff3df; color: inherit; font: inherit; font-weight: 600; color-scheme: light; }
+#demo a { flex: none; font-weight: 600; color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+#demo button { flex: none; width: 2rem; height: 2rem; border: 0; border-radius: 0.35rem; background: none; color: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer; }
+#demo button:hover { background: rgb(43 26 2 / 0.12); }
+#demo :focus-visible { outline: 2px solid #2b1a02; outline-offset: 2px; }
+@media (max-width: 1100px) { #demo .demo-more { display: none; } }
+@media (max-width: 700px) { #demo:not([hidden]) { flex-wrap: wrap; padding-inline: 0.9rem 0.5rem; } #demo p { flex-basis: 100%; } #demo a { margin-left: auto; } }
+@media print { #demo { display: none !important; } }
+.demo-start { display: grid; place-content: center; justify-items: center; gap: 0.9rem; min-height: 100%; margin: 0; padding: 1rem; text-align: center; font: 15px/1.5 system-ui, sans-serif; }

@@ -1,4 +1,4 @@
-import type { Router } from '../http.ts';
+import type { Router } from '../router.ts';
 import { aboutRoutes } from './about.ts';
 import { accountRoutes } from './account.ts';
 import { workRoutes } from './work.ts';

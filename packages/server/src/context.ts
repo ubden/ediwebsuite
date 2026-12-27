@@ -68,6 +68,11 @@ export function setSetting(ctx: Ctx, name: string, value: unknown): void {
   ctx.db.run('INSERT INTO settings (name, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at', name, JSON.stringify(value), stamp(ctx));
 }
 export const company = (ctx: Ctx): Company => getSetting<Company>(ctx, 'company');
+/** Where partners reach our AS2 port, as far as the settings tell. */
+export function ownAs2Url(ctx: Ctx): string | undefined {
+  const n = getSetting<{ publicHost?: string; as2Listen?: boolean; as2Port: number; as2Tls?: boolean }>(ctx, 'network');
+  return n.as2Listen && n.publicHost ? `${n.as2Tls ? 'https' : 'http'}://${n.publicHost}:${n.as2Port}/as2` : undefined;
+}
 
 // ------------------------------------------------------------ values with secrets
 

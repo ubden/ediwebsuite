@@ -43,7 +43,7 @@ export function Shell({ state, children }: { state: AppState; children: ReactNod
   const [open, setOpen] = useState(false); const [password, setPassword] = useState(false); const [drag, setDrag] = useState(false); const [, redraw] = useState(0);
   const depth = useRef(0); const { pathname } = useLocation(); const go = useNavigate(); const online = useLive();
   const unread = useApi<{ total: number; items: MessageListItem[] }>('/api/messages?direction=in').data?.items.filter((m) => m.unread).length;
-  const out = useAction(() => api.post('/api/logout'), { then: () => { sessionStorage.clear(); queryClient.clear(); location.assign('/'); } });
+  const out = useAction(() => api.post('/api/logout'), { then: () => { sessionStorage.clear(); queryClient.clear(); location.assign(import.meta.env.BASE_URL); } });
   useEffect(() => { setOpen(false); }, [pathname]);
   const take = (files: File[]): void => { if (files.length > 0) { keepFiles(files); void go('/read', { state: { at: Date.now() } }); } };
   const isFile = (e: React.DragEvent): boolean => e.dataTransfer.types.includes('Files');
@@ -56,7 +56,7 @@ export function Shell({ state, children }: { state: AppState; children: ReactNod
       {open && <div className="fixed inset-0 z-30 bg-[#0b1420]/55 md:hidden" onClick={() => setOpen(false)} />}
       <nav aria-label={t('Ana menü|Main menu|Hauptmenü')} className={clsx('fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-side transition-transform md:static md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <div className="flex items-center gap-2.5 px-4 pt-4 pb-5 text-white">
-          <img src="/icon.svg" alt="" className="size-8 rounded bg-white/10 p-0.5" />
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="size-8 rounded bg-white/10 p-0.5" />
           <div className="min-w-0 flex-1"><p className="text-[1.08rem] leading-tight font-semibold">WebEDI</p><p className="truncate text-[0.88rem] text-side-ink">{state.company}</p></div>
           <button type="button" className="rounded p-1 text-side-ink md:hidden" onClick={() => setOpen(false)} aria-label={t('Kapat|Close|Schließen')}><X className="size-5" /></button>
         </div>

@@ -9,6 +9,7 @@
 | `packages/protocols` | OFTP2, AS2, CMS. No database, storage comes in through callbacks | `asn1js`, Node |
 | `packages/server` | HTTP API, SQLite, queue, connections | all of the above |
 | `packages/web` | React user interface | `core`, `label` |
+| `demo` | [The demo](demo/README.md) on GitHub Pages: server and interface inside a browser. Not part of an installation | `server`, `web` |
 
 ## Rules
 

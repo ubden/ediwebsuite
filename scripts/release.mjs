@@ -16,7 +16,7 @@ import { crc32, deflateRawSync, gzipSync } from 'node:zlib';
 import { build, isBuilt } from './build.mjs';
 import { tarEnd, tarHeader, tarPadding } from '../packages/server/src/tar.ts';
 
-const left = [/^\.git/, /^packages\/[^/]+\/test\//, /^scripts\/test\//, /^vitest\.config\.ts$/];
+const left = [/^\.git/, /^demo\//, /^packages\/[^/]+\/test\//, /^scripts\/test\//, /^vitest\.config\.ts$/];
 export function filesOf(root) {
   const { stdout, status } = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, maxBuffer: 64 * 1024 ** 2 }); if (status !== 0) throw new Error('git ls-files failed');
   const dist = 'packages/web/dist'; const built = readdirSync(join(root, dist), { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(root.length).replaceAll('\\', '/').replace(/^\//, ''));

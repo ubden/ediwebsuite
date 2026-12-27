@@ -1,0 +1,19 @@
+{
+  "name": "@webedi/demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The demo on GitHub Pages: the program with its server inside the browser. Not part of an installation.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4190 --strictPort",
+    "check": "tsc -p . && node check.ts",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4190 --strictPort"
+  },
+  "devDependencies": {
+    "@noble/hashes": "^2.5.1",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
+    "buffer": "^6.0.3"
+  }
+}
