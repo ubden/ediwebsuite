@@ -2,7 +2,7 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
-## Not published yet
+## 2.0.2 - 2026-12-27
 
 - **New:** a [demo](https://ubden.github.io/ediwebsuite/) that runs the program inside the browser.
 - **Fixed:** the pages of a shipment and an invoice kept showing "Sending" after the message had gone out, until they were opened again.
