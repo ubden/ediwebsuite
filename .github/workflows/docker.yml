@@ -23,6 +23,8 @@ jobs:
           node-version: 24
       - run: |
           sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/; s/^#COMPOSE_PROFILES=/COMPOSE_PROFILES=/; s|^#WEBEDI_URL=.*|WEBEDI_URL=https://localhost|" .env.example > .env
+          # Some machines of GitHub have a program of their own on 127.0.0.2:443 (actions/runner-images, issue 15496). Then a port cannot be opened for all addresses, but still for this one.
+          printf 'services:\n  https:\n    ports: !override ["127.0.0.1:80:80", "127.0.0.1:443:443"]\n' > compose.override.yaml
           docker compose build
       - name: With PostgreSQL and HTTPS
         env:
@@ -52,4 +54,4 @@ jobs:
       - name: The app in Chrome
         run: node ../scripts/test/pwa.mjs http://localhost:4170
       - if: failure()
-        run: docker compose logs --no-color; docker logs alone || true
+        run: docker compose logs --no-color; docker logs alone || true; sudo ss -ltnp

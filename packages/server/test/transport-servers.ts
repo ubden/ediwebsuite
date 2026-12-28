@@ -22,7 +22,12 @@ export const until = async (what: () => unknown): Promise<void> => { for (let i 
 export function hands(w: World) {
   const { ctx } = w.app;
   const h = {
-    async connection(values: Record<string, unknown>): Promise<number> { return (await w.admin.send('POST', '/api/master/connections', { active: true, ...values })).id as number; },
+    /** Only the test decides when something is fetched. Otherwise the timer of the queue does it as well now and then, just before or during `poll`. */
+    async connection(values: Record<string, unknown>): Promise<number> {
+      const id = (await w.admin.send('POST', '/api/master/connections', { active: true, ...values })).id as number;
+      if (ctx.db.run('UPDATE connections SET next_poll_at = ? WHERE id = ? AND next_poll_at IS NULL', '2999-01-01T00:00:00.000Z', id) === 0) await w.app.idle(); // The timer was faster.
+      return id;
+    },
     async change(id: number, values: Record<string, unknown>): Promise<void> { const old = await w.admin.get(`/api/master/connections/${id}`); await w.admin.send('PUT', `/api/master/connections/${id}`, { ...old.data, ...values }); },
     async certificate(der: Uint8Array): Promise<number> {
       const known = ((await w.admin.get('/api/certificates')) as { id: number; sha256: string }[]).find((c) => c.sha256.replace(/\W/g, '').toLowerCase() === createHash('sha256').update(der).digest('hex')); if (known) return known.id;
