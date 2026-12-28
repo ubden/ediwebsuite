@@ -60,12 +60,12 @@ const bind = (p: Param): string | number | bigint | null | Uint8Array => (p === 
 
 export class SqliteDb extends Db {
   readonly kind = 'sqlite'; protected readonly begin = 'BEGIN IMMEDIATE';
-  readonly #raw: InstanceType<typeof Database>;
+  readonly #raw: InstanceType<typeof Database>; readonly #file: string;
   #statements = new Map<string, sqlite.StatementSync>();
 
   /** `upTo` stops at an earlier version, for a copy of a database that is not changed yet. */
   constructor(file: string, upTo = Infinity) {
-    super();
+    super(); this.#file = file;
     if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
     this.#raw = new Database(file);
     this.#raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
@@ -96,6 +96,13 @@ export class SqliteDb extends Db {
   }
   /** Row by row, for large tables. */
   each(sql: string): Iterable<Row> { return this.#raw.prepare(sql).iterate() as Iterable<Row>; }
-  async snapshot(file: string): Promise<void> { await sqlite.backup(this.#raw, file); }
+  /**
+   * With a connection of its own: over the one the program works with, the copy fails when it meets an open transaction.
+   * All pages in one step, because a copy in several steps starts again after every change. It does not hold up the program.
+   */
+  async snapshot(file: string): Promise<void> {
+    const from = new Database(this.#file, { readOnly: true });
+    try { from.exec('PRAGMA busy_timeout = 5000'); await sqlite.backup(from, file, { rate: 2 ** 31 - 1 }); } finally { from.close(); }
+  }
   close(): void { this.#statements.clear(); this.#raw.close(); }
 }
