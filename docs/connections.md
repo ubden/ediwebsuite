@@ -50,7 +50,7 @@ These ports have nothing in common with the user interface, nobody can sign in t
 - A file is stored on disk before the partner gets an EFPA, EERP or MDN.
 - A repeated transfer uses the same bytes and the same identifiers, so the partner can recognise a duplicate.
 - Sending is repeated with growing pauses. When it finally fails, the message appears under *Today > Needs attention*.
-- "Sent, waiting for confirmation" becomes "delivered" with the EERP or MDN, and "accepted" with a CONTRL or APERAK.
+- "Sent, waiting for confirmation" becomes "delivered" with the EERP or MDN, and "accepted" with a CONTRL, APERAK, 997 or 824.
 
 ## Tested with another product
 

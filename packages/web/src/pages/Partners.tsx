@@ -7,7 +7,7 @@ import { Badge, Card, cards, Empty, LinkButton, Load, Page, SearchBox } from '..
 import { ConnectionBadge } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
-export const formatName: Record<string, string> = { '4913': 'VDA 4913', 'desadv-96A': 'DESADV D.96A', 'desadv-07A': 'DESADV D.07A', 'desadv-20B': 'DESADV D.20B', 'invoic-96A': 'INVOIC D.96A', 'invoic-07A': 'INVOIC D.07A' };
+export const formatName: Record<string, string> = { '4913': 'VDA 4913', 'desadv-96A': 'DESADV D.96A', 'desadv-07A': 'DESADV D.07A', 'desadv-20B': 'DESADV D.20B', 'x12-856': 'X12 856', 'x12-810': 'X12 810', 'invoic-96A': 'INVOIC D.96A', 'invoic-07A': 'INVOIC D.07A' };
 export const roleNames: Record<string, string> = { customer: 'Müşteri|Customer|Kunde', carrier: 'Nakliyeci|Carrier|Spediteur', supplier: 'Alt tedarikçi|Sub-supplier|Unterlieferant' };
 
 export function PartnersPage() {

@@ -30,7 +30,7 @@ export function hands(w: World) {
     },
     async test(id: number): Promise<{ step: string; state: string; code: string; detail?: string; offer?: { field: string; value: string } }[]> { return await w.admin.send('POST', `/api/connections/${id}/test`, {}); },
     async poll(id: number): Promise<void> { await w.admin.send('POST', `/api/connections/${id}/poll`, {}); await w.app.idle(); },
-    queue: (connectionId: number, bytes: Uint8Array, fileName: string, more: { type?: string; ref?: string } = {}): MessageRow => createOutgoing(ctx, system, { partner: undefined, connectionId, bytes, fileName, type: more.type ?? 'DESADV', title: 'test', ref: more.ref ?? '4711' }),
+    queue: (connectionId: number, bytes: Uint8Array, fileName: string, more: { type?: string; ref?: string } = {}): MessageRow => createOutgoing(ctx, system, { partner: undefined, format: 'edifact', connectionId, bytes, fileName, type: more.type ?? 'DESADV', title: 'test', ref: more.ref ?? '4711' }),
     async send(connectionId: number, bytes: Uint8Array, fileName: string, more: { type?: string; ref?: string } = {}): Promise<MessageRow> { const m = h.queue(connectionId, bytes, fileName, more); await w.app.idle(); return m; },
     /** As if the waiting time was over. */
     async again(): Promise<void> { ctx.db.run("UPDATE jobs SET run_at = ? WHERE status = 'waiting'", new Date(0).toISOString()); wakeQueue(ctx); await w.app.idle(); },

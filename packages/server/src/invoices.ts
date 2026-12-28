@@ -74,7 +74,7 @@ const tidyInvoice = (v: z.infer<typeof invoiceSchema>): Omit<Invoice, 'taxes' | 
 
 export function invoiceIssues(ctx: Ctx, id: number): Issue[] {
   const row = invoiceRow(ctx, id); const i = JSON.parse(row.data) as Invoice; const partner = rowOf(ctx, 'partners', row.partner_id ?? undefined);
-  const issues = checkInvoice(i);
+  const issues = checkInvoice(i, partner?.data.invoiceFormat === 'x12-810' ? { format: 'x12' } : {});
   if (row.direction === 'out' && partner?.data.invoiceFormat && partner.data.invoiceFormat !== 'none') issues.push(...buildInvoice(ctx, partner, i, false).issues);
   return issues;
 }
@@ -86,7 +86,7 @@ export function sendInvoice(ctx: Ctx, actor: Actor, id: number): { messageId: nu
   const partner = needRow(ctx, 'partners', row.partner_id ?? undefined);
   const messageId = ctx.db.tx(() => {
     const b = buildInvoice(ctx, partner, JSON.parse(row.data) as Invoice);
-    const m = createOutgoing(ctx, actor, { partner, bytes: b.bytes, type: b.type, title: b.title, ref: b.ref, issues: b.issues, ...(b.interchangeRef ? { interchangeRef: b.interchangeRef } : {}) });
+    const m = createOutgoing(ctx, actor, { partner, bytes: b.bytes, type: b.type, title: b.title, ref: b.ref, format: b.format, issues: b.issues, ...(b.interchangeRef ? { interchangeRef: b.interchangeRef } : {}) });
     ctx.db.update('invoices', id, { status: 'sent', message_id: m.id, updated_at: stamp(ctx) });
     audit(ctx, actor, 'send', 'invoice', id, row.invoice_no);
     return m.id;

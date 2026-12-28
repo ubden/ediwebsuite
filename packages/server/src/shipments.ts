@@ -219,7 +219,7 @@ export function deleteDraft(ctx: Ctx, actor: Actor, id: number): void {
 }
 
 export const profileOf = (ctx: Ctx, p: Stored<Partner>): ShipmentProfile => tidy({
-  format: p.data.asnFormat === '4913' ? 'vda4913' : 'desadv', needsTruckPlate: p.data.needsTruckPlate, needsTrailerPlate: p.data.needsTrailerPlate, needsCarrierId: p.data.needsCarrierId, needsUnloadingPoint: p.data.needsUnloadingPoint,
+  format: p.data.asnFormat === '4913' ? 'vda4913' : p.data.asnFormat === 'x12-856' ? 'x12' : 'desadv', needsTruckPlate: p.data.needsTruckPlate, needsTrailerPlate: p.data.needsTrailerPlate, needsCarrierId: p.data.needsCarrierId, needsUnloadingPoint: p.data.needsUnloadingPoint,
   needsOrderNo: p.data.needsOrderNo, needsLicencePlate: p.data.needsLicencePlate, supplierNoLength: p.data.supplierNoLength, shipmentNoLength: p.data.shipmentNoLength, deliveryNoteNoLength: p.data.deliveryNoteNoLength,
   ...(p.data.knownPackagingOnly ? { packagingCodes: rowsOf(ctx, 'packagings').filter((x) => !x.data.partnerId || x.data.partnerId === p.id).map((x) => x.data.customerCode) } : {}),
 });
@@ -264,14 +264,16 @@ export function sendShipment(ctx: Ctx, actor: Actor, id: number): { messageId?: 
   queueWebhooks(ctx, 'shipment.sent', id);
   return messageId === undefined ? {} : { messageId };
 }
-/** Takes a sent shipment back. DESADV has a cancellation message, VDA 4913 has none. */
+/** DESADV and 856 have a cancellation, VDA 4913 has none. */
+export const canCancelAsn = (format: string | undefined): boolean => format !== undefined && /^(desadv|x12)-/.test(format);
+/** Takes a sent shipment back. */
 export function cancelShipment(ctx: Ctx, actor: Actor, id: number, notify: boolean): { messageId?: number } {
   const row = shipmentRow(ctx, id);
   if (row.status !== 'sent') throw new UserError('not-found', {}, 409);
   const partner = needRow(ctx, 'partners', row.partner_id); const s = JSON.parse(row.data) as Shipment;
   const messageId = ctx.db.tx(() => {
     let out: number | undefined;
-    if (notify && partner.data.asnFormat?.startsWith('desadv')) {
+    if (notify && canCancelAsn(partner.data.asnFormat)) {
       const b = buildAsn(ctx, partner, { ...s, documentFunction: '1' });
       out = createOutgoing(ctx, actor, { partner, bytes: b.bytes, type: b.type, title: b.title, ref: b.ref, format: b.format, ...(b.interchangeRef ? { interchangeRef: b.interchangeRef } : {}), ...(row.message_id ? { relatedId: row.message_id } : {}) }).id;
     }

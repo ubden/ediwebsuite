@@ -87,6 +87,17 @@ const item = (demands: Partial<Demand>[], extra: Partial<ScheduleItem> = {}): Sc
 const schedule = (date: string, items: ScheduleItem[], extra: Partial<DemandSchedule> = {}): DemandSchedule =>
   ({ kind: 'schedule', source: 'x', scope: 'long-term', replaces: 'all', customer: {}, supplier: {}, date, items, ...extra });
 
+describe('demands that cannot be read', () => {
+  const read = (path: string, from: string | RegExp, to: string): { lost: unknown[]; count: number } => {
+    const text = Buffer.from(sample(path)).toString('latin1'); const r = readMessage(text.replace(from, to)); expect(text).not.toBe(text.replace(from, to));
+    return { lost: r.issues.filter((i) => i.code === 'doc.demand-lost').map((i) => [i.severity, i.line, i.params!.value]), count: (r.documents[0]!.business[0] as DemandSchedule).items[0]!.demands.length };
+  };
+  it.each([
+    ['vda/4905-call-off.vda', '260107000000480', '260107000000X80', [['error', 3, '260107']], 9], ['vda/4905-call-off.vda', '260107000000480', '261307000000480', [['error', 3, '261307']], 9],
+    ['edifact/delfor-d04a.edi', 'QTY+113:1000', 'QTY+113:1O00', [['error', 29, '1O00']], 2], ['edifact/delfor-d04a.edi', 'DTM+2:20270104:102', 'DTM+2:20271304:102', [['warning', 30, '20271304']], 3],
+  ] as const)('%s with %s as %s', (path, from, to, lost, count) => { expect(read(path, from, to)).toEqual({ lost, count }); });
+});
+
 describe('comparison', () => {
   it('takes receipts off the old call-off before it compares', () => {
     const [c] = compareSchedules(
@@ -247,6 +258,9 @@ describe('invoices', () => {
     const i = invoice();
     i.lines[0]!.amount = 501; i.gross = 700; delete i.supplier.vatId;
     expect(checkInvoice(i).map((x) => x.code)).toEqual(['inv.no-vat-id', 'inv.line-amount', 'inv.net', 'inv.tax', 'inv.gross']);
+    // X12 asks for the VAT number only when tax is charged, and does not hold the invoice back.
+    expect(checkInvoice(i, { format: 'x12' })[0]).toMatchObject({ code: 'inv.no-vat-id', severity: 'warning' });
+    expect(checkInvoice({ ...i, tax: 0 }, { format: 'x12' }).map((x) => x.code)).not.toContain('inv.no-vat-id');
   });
   it('reads the 4938 sample', () => {
     const i = first<Invoice>(readMessage(sample('edifact/invoic-d07a.edi')));
@@ -282,7 +296,7 @@ describe('issue texts', () => {
   it('has a text in three languages for every code in the source, and no leftovers', () => {
     const files = globSync('packages/{core,server}/src/**/*.ts', { exclude: (f) => String(f).endsWith('issues.ts') });
     const source = files.map((f) => readFileSync(f, 'utf8')).join('\n');
-    const used = new Set([...source.matchAll(/'((?:file|vda|write|edi|doc|ship|inv|form)\.[a-z0-9-]+)'/g)].map((m) => m[1]!));
+    const used = new Set([...source.matchAll(/'((?:file|vda|write|edi|x12|doc|ship|inv|form)\.[a-z0-9-]+)'/g)].map((m) => m[1]!));
     expect([...used].filter((c) => !issueTexts[c])).toEqual([]);
     expect(Object.entries(issueTexts).filter(([, t]) => !t.tr || !t.en || !t.de || t.tr === t.en)).toEqual([]);
     const unused = Object.keys(issueTexts).filter((c) => !used.has(c) && !c.startsWith('doc.'));

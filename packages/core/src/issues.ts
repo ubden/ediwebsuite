@@ -3,6 +3,7 @@ import { l, textOf } from './common.ts';
 import type { Issue, L10n, Lang } from './common.ts';
 import { elements } from './edifact/elements.ts';
 import { vdaLabel } from './vda/codes.ts';
+import { x12Elements } from './x12/elements.ts';
 
 export const issueTexts: Record<string, L10n> = Object.fromEntries(`
 file.empty=Dosyada okunabilir kayıt yok.|The file holds no readable record.|Die Datei enthält keinen lesbaren Satz.
@@ -55,6 +56,36 @@ edi.too-many-elements={segment} segmenti en çok {max} eleman alır.|Segment {se
 edi.too-many-components={segment} segmentinin {field}. elemanı en çok {max} bileşen alır.|Element {field} of segment {segment} takes {max} components at most.|Element {field} des Segments {segment} fasst höchstens {max} Bestandteile.
 edi.too-long={field} en çok {max} karakter olabilir: "{value}".|{field} takes {max} characters at most: "{value}".|{field} fasst höchstens {max} Zeichen: "{value}".
 edi.not-numeric={field} sayı olmalı: "{value}".|{field} must be a number: "{value}".|{field} muss eine Zahl sein: "{value}".
+x12.isa-broken=ISA segmenti okunamadı, ayraçlar bulunamıyor.|The ISA segment cannot be read, its separators were not found.|Das Segment ISA ist nicht lesbar, die Trennzeichen wurden nicht gefunden.
+x12.isa-length=ISA segmentinde {field} {expected} karakter olmalı, {found} karakter var.|In ISA, {field} must have {expected} characters, it has {found}.|In ISA muss {field} {expected} Zeichen haben, es sind {found}.
+x12.no-interchange=X12 iletimi (ISA) bulunamadı.|No X12 interchange (ISA) was found.|Es wurde kein X12-Datenaustausch (ISA) gefunden.
+x12.unreadable=Segment okunamadı: "{text}".|This segment cannot be read: "{text}".|Dieses Segment ist nicht lesbar: "{text}".
+x12.unterminated={segment} segmenti bitiş işareti olmadan bitiyor. Dosya kesilmiş olabilir.|Segment {segment} ends without a terminator. The file may be cut off.|Segment {segment} endet ohne Endezeichen. Die Datei ist möglicherweise abgeschnitten.
+x12.reference={segment} kontrol numarası {found}, başlıkta {expected}.|The control number in {segment} is {found}, the header says {expected}.|Die Kontrollnummer in {segment} ist {found}, der Kopf nennt {expected}.
+x12.count={segment} {found} bildiriyor, sayılan {expected}.|{segment} states {found}, but {expected} were counted.|{segment} nennt {found}, gezählt wurden {expected}.
+x12.no-end={ref} numaralı {start} için bitiş segmenti ({segment}) yok. Dosya eksik gelmiş olabilir.|{start} {ref} has no closing segment ({segment}). The file may be incomplete.|Zu {start} {ref} fehlt das Endesegment ({segment}). Die Datei ist möglicherweise unvollständig.
+x12.outside={segment} segmenti bir mesajın dışında duruyor.|Segment {segment} stands outside a transaction set.|Segment {segment} steht außerhalb einer Nachricht.
+x12.empty=İletimde hiç mesaj yok.|The interchange holds no transaction set.|Der Datenaustausch enthält keine Nachricht.
+x12.unknown-set={type} yapısı bilinmiyor. Segmentler tek tek gösteriliyor.|The structure of {type} is not known. The segments are shown one by one.|Der Aufbau von {type} ist nicht bekannt. Die Segmente werden einzeln gezeigt.
+x12.other-version=Dosyanın sürümü {version}, denetim {used} yapısına göre yapıldı. Farklar yalnız bilgi olarak gösterilir.|The file uses version {version}, it was checked against the structure of {used}. Differences are only shown as hints.|Die Datei nutzt Version {version}, geprüft wurde nach dem Aufbau von {used}. Abweichungen erscheinen nur als Hinweis.
+x12.missing-segment=Zorunlu {segment} segmenti eksik ({group}).|Mandatory segment {segment} is missing ({group}).|Pflichtsegment {segment} fehlt ({group}).
+x12.too-many={segment} segmenti burada en çok {max} kez olabilir.|Segment {segment} may occur {max} times at most here.|Segment {segment} darf hier höchstens {max}-mal vorkommen.
+x12.order={segment} segmentinin sırası yanlış, yine de ait olduğu yere bağlandı.|Segment {segment} is out of order, it was still read where it belongs.|Segment {segment} steht in falscher Reihenfolge, wurde aber richtig zugeordnet.
+x12.not-allowed={segment} segmentine {type} içinde bu yerde yer yok.|Segment {segment} has no place here in {type}.|Segment {segment} ist in {type} an dieser Stelle nicht vorgesehen.
+x12.too-many-elements={segment} segmenti en çok {max} eleman alır.|Segment {segment} takes {max} elements at most.|Segment {segment} fasst höchstens {max} Elemente.
+x12.missing-element={segment} segmentinde zorunlu eleman boş: {field}.|Mandatory element is blank in {segment}: {field}.|Pflichtelement in {segment} ist leer: {field}.
+x12.bad-date={field} geçerli bir tarih değil: "{value}".|{field} is not a valid date: "{value}".|{field} ist kein gültiges Datum: "{value}".
+x12.bad-time={field} geçerli bir saat değil: "{value}".|{field} is not a valid time: "{value}".|{field} ist keine gültige Uhrzeit: "{value}".
+x12.not-numeric={field} sayı olmalı: "{value}".|{field} must be a number: "{value}".|{field} muss eine Zahl sein: "{value}".
+x12.too-long={field} en çok {max} karakter olabilir: "{value}".|{field} takes {max} characters at most: "{value}".|{field} fasst höchstens {max} Zeichen: "{value}".
+x12.too-short={field} en az {min} karakter olmalı: "{value}".|{field} needs {min} characters at least: "{value}".|{field} braucht mindestens {min} Zeichen: "{value}".
+x12.no-id=Gönderen ya da alıcı kimliği eksik.|The sender or receiver ID is missing.|Die Kennung von Absender oder Empfänger fehlt.
+x12.id-length=Gönderen ve alıcı kimliği en çok {max} karakter olabilir: "{value}".|Sender and receiver ID take {max} characters at most: "{value}".|Absender- und Empfängerkennung fassen höchstens {max} Zeichen: "{value}".
+x12.bad-ref=İletim kontrol numarası en çok 9 rakam olmalı: "{value}".|The interchange control number must be up to 9 digits: "{value}".|Die Kontrollnummer muss aus höchstens 9 Ziffern bestehen: "{value}".
+x12.replaced=X12 ayraçları veri içinde kullanılamaz, boşlukla değiştirildi: {chars}|X12 separators cannot be used inside of data, they were replaced with a blank: {chars}|X12-Trennzeichen sind in Daten nicht erlaubt und wurden durch Leerzeichen ersetzt: {chars}
+doc.cancellation=Bu mesaj bir çağrıyı iptal ediyor ({ref}). Kayıtlı çağrı değiştirilmedi, müşteriyle görüşün.|This message cancels a call-off ({ref}). The stored call-off was not changed, please ask the customer.|Diese Nachricht storniert einen Abruf ({ref}). Der gespeicherte Abruf blieb unverändert, bitte fragen Sie den Kunden.
+doc.no-cumulative=Miktarlar kümülatif, ama {count} parçada müşterinin kabul kümülatifi yok. İlk dönemin miktarı fazla görünebilir.|The quantities are cumulative, but {count} parts have no received cumulative of the customer. The first period may show too much.|Die Mengen sind Fortschrittszahlen, bei {count} Teilen fehlt aber die Eingangsfortschrittszahl des Kunden. Die erste Periode kann zu hoch sein.
+doc.demand-lost={part} için bir ihtiyaç satırının miktarı ya da tarihi okunamadı: "{value}". Çağrı bu satırda eksik, müşteriye sorun.|The quantity or date of a demand line for {part} cannot be read: "{value}". The call-off is incomplete here, please ask the customer.|Menge oder Datum einer Bedarfszeile für {part} ist nicht lesbar: "{value}". Der Abruf ist hier unvollständig, bitte beim Kunden nachfragen.
 doc.transmission-gap=Bir önceki aktarım numarası {expected} olmalıydı, dosyada {found} yazıyor. Arada bir çağrı kaçmış olabilir.|The previous transmission number should be {expected}, the file says {found}. A call-off may be missing in between.|Die vorherige Übertragungsnummer müsste {expected} sein, die Datei nennt {found}. Dazwischen fehlt möglicherweise ein Abruf.
 doc.duplicate=Bu dosya daha önce geldi.|This file has arrived before.|Diese Datei ist bereits eingegangen.
 doc.older=Bu çağrı, kayıtlı çağrıdan eski. Geçerli çağrı değiştirilmedi.|This call-off is older than the stored one. The current call-off was not changed.|Dieser Abruf ist älter als der gespeicherte. Der gültige Abruf wurde nicht geändert.
@@ -130,6 +161,7 @@ form.pattern=Biçim geçerli değil.|The format is not valid.|Das Format ist nic
 
 const fieldName = (code: string, field: string, lang: Lang): string => {
   if (code.startsWith('edi.')) { const e = elements[field]; return e ? `${textOf(e.label, lang)} (${field})` : field; }
+  if (code.startsWith('x12.')) { const e = x12Elements[field]; return e ? `${textOf(e.label, lang)} (${field})` : field; }
   if (code.startsWith('vda.') || code.startsWith('write.')) return textOf(vdaLabel(field), lang);
   return field;
 };

@@ -73,7 +73,7 @@ export async function site(network: FormValues | ((ctx: Ctx) => Promise<FormValu
     partner: async (cert, name = `partner ${++n}`) => (await importCertificate(s.ctx, system, { name, kind: 'partner', file: Buffer.from(cert).toString('base64') })).id,
     connect: (values) => saveRow(s.ctx, system, 'connections', undefined, { name: `connection ${++n}`, active: true, ...values }).id,
     change: (id, values) => { const old = rowOf(s.ctx, 'connections', id)!.data; saveRow(s.ctx, system, 'connections', id, { ...hideSecrets(connectionForms[old.kind], old), ...values }); },
-    queue: (connectionId, bytes, more = {}) => createOutgoing(s.ctx, system, { partner: undefined, connectionId, bytes, fileName: more.fileName ?? 'file.edi', type: more.type ?? 'DELFOR', title: 'test', ref: more.ref ?? '4711' }),
+    queue: (connectionId, bytes, more = {}) => createOutgoing(s.ctx, system, { partner: undefined, format: 'edifact', connectionId, bytes, fileName: more.fileName ?? 'file.edi', type: more.type ?? 'DELFOR', title: 'test', ref: more.ref ?? '4711' }),
     async send(connection, bytes, more) { const m = s.queue(connection, bytes, more); await s.app.idle(); return m; },
     async again() { s.ctx.db.run("UPDATE jobs SET run_at = ? WHERE status = 'waiting'", new Date(0).toISOString()); wakeQueue(s.ctx); await s.app.idle(); },
     async repeat(message) { sendAgain(s.ctx, system, message); await s.app.idle(); },

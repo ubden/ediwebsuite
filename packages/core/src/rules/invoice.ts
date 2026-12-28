@@ -5,13 +5,15 @@ import type { Invoice } from '../model/types.ts';
 
 const differs = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) > tolerance + 1e-9;
 
-export function checkInvoice(i: Invoice): Issue[] {
+/** An X12 810 has no place that must hold a VAT number. It is only missed there when the invoice charges tax. */
+export function checkInvoice(i: Invoice, profile: { format?: 'x12' } = {}): Issue[] {
   const out: Issue[] = [];
   const add = (severity: Severity, code: string, params?: Issue['params'], field?: string): void => { out.push({ severity, code, ...(params ? { params } : {}), ...(field ? { field } : {}) }); };
   if (!i.no) add('error', 'inv.no-number', undefined, 'no');
   if (i.lines.length === 0) add('error', 'inv.no-lines');
   if (!i.customer.id && !i.customer.name) add('error', 'inv.no-customer');
-  if (!i.supplier.vatId) add(i.selfBilled ? 'warning' : 'error', 'inv.no-vat-id', { party: i.supplier.name ?? i.supplier.id ?? '' }, 'supplier.vatId');
+  const x12 = profile.format === 'x12';
+  if (!i.supplier.vatId && !(x12 && i.tax === 0)) add(i.selfBilled || x12 ? 'warning' : 'error', 'inv.no-vat-id', { party: i.supplier.name ?? i.supplier.id ?? '' }, 'supplier.vatId');
   for (const l of i.lines) {
     if (l.customerPart.trim() === '') add('error', 'inv.no-part', { line: l.no });
     if (l.quantity === 0) add('error', 'inv.no-quantity', { line: l.no });

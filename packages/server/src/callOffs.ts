@@ -73,6 +73,12 @@ export function shippedQuantity(ctx: Ctx, partnerId: number, key: string): numbe
 const currentItem = (ctx: Ctx, partnerId: number, key: string): ItemRow | undefined =>
   ctx.db.get<ItemRow>("SELECT * FROM call_off_items WHERE partner_id = ? AND item_key = ? AND current = 1 AND scope <> 'sequence' ORDER BY scope = 'long-term' DESC, id DESC LIMIT 1", partnerId, key);
 
+/** Shipped so far, before the next booking. Without a counter of our own it is what the customer has booked. */
+export const shippedSoFar = (ctx: Ctx, partnerId: number, key: string): number | undefined => {
+  const own = shippedQuantity(ctx, partnerId, key); const item = own === undefined ? currentItem(ctx, partnerId, key) : undefined;
+  return own ?? (item && (JSON.parse(item.data) as ScheduleItem).cumReceived);
+};
+
 /** Books a shipped quantity. The first booking starts with the received quantity of the customer. */
 export function bookShipment(ctx: Ctx, actor: Actor, partnerId: number, key: string, quantity: number, shipmentId: number, deliveryNoteNo: string): void {
   if (shippedQuantity(ctx, partnerId, key) === undefined) {

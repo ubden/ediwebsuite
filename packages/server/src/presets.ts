@@ -21,6 +21,14 @@ export const presets: Preset[] = [
     sources: [{ title: 'VDA', url: 'https://www.vda.de/' }], facts: [], partner: vda, connections: [{ kind: 'oftp2', values: { fileFormat: 'F', recordLength: 128 } }, { kind: 'sftp', values: {} }],
   },
   {
+    id: 'x12', name: 'ANSI X12', hint: l('Kuzey Amerika: 830, 862, 856, 810 ve 997|North America: 830, 862, 856, 810 and 997|Nordamerika: 830, 862, 856, 810 und 997'), checked: '2026-12-28',
+    sources: [{ title: 'X12', url: 'https://x12.org/' }],
+    facts: [
+      l('X12 geniş bir çerçevedir. Hangi segmentin nasıl dolacağını her müşteri kendi kılavuzunda yazar. İlk 856 dosyasını kılavuzla karşılaştırın.|X12 is a wide frame. Every customer describes in its own guide how the segments are filled. Compare your first 856 with that guide.|X12 ist ein weiter Rahmen. Jeder Kunde beschreibt in seinem Leitfaden, wie die Segmente gefüllt werden. Vergleichen Sie Ihre erste 856 damit.'),
+    ],
+    partner: { asnFormat: 'x12-856', invoiceFormat: 'x12-810', sendContrl: true, boxTemplate: 'gtl-slc1', palletTemplate: 'gtl-a5' }, connections: [{ kind: 'as2', values: {} }, { kind: 'sftp', values: {} }],
+  },
+  {
     id: 'vw', name: 'Volkswagen / Audi', hint: l('OFTP2, DESADV D.20B, GTL|OFTP2, DESADV D.20B, GTL|OFTP2, DESADV D.20B, GTL'), checked,
     sources: [{ title: 'VW Group Supply, EDI', url: 'https://www.vwgroupsupply.com/one-kbp-pub/en/kbp_public/information/communication_1/elelctronic_data_interchange__edi__neu/basicpage_for_general_pages__html_32.html' }],
     facts: [
@@ -58,11 +66,12 @@ export const presets: Preset[] = [
   },
   {
     id: 'ford', name: 'Ford', hint: l('SFTP, AS2 ya da OFTP2|SFTP, AS2 or OFTP2|SFTP, AS2 oder OFTP2'), checked,
-    sources: [{ title: 'Ford GTPCM, Data exchange introduction (2025-04)', url: 'https://www.gtpcm.ford.com/assets/documents/DataExchangeIntroduction.pdf' }],
+    sources: [{ title: 'Ford GTPCM, Data exchange introduction (2025-04)', url: 'https://www.gtpcm.ford.com/assets/documents/DataExchangeIntroduction.pdf' }, { title: 'Ford 830, X12 002001 (2026-12-28)', url: 'https://edi.jobisez.com/edi-igs/Ford/830out.pdf' }, { title: 'Ford 856, X12 002002 (2026-12-28)', url: 'https://edi.jobisez.com/edi-igs/Ford/856.pdf' }],
     facts: [
       l('Sırayla GSDB kodu, Covisint kimliği, sonra gtpcm.ford.com üzerinden bağlantı isteği gerekir.|You need a GSDB code, then a Covisint ID, then a connection request at gtpcm.ford.com.|Sie brauchen einen GSDB-Code, dann eine Covisint-ID, dann einen Verbindungsantrag auf gtpcm.ford.com.'),
       l('SFTP için parola ve anahtar birlikte önerilir. AS2 ve OFTP2 iki taraflı TLS 1.2 ister.|For SFTP, password and key together are preferred. AS2 and OFTP2 need mutual TLS 1.2.|Für SFTP werden Passwort und Schlüssel zusammen empfohlen. AS2 und OFTP2 verlangen gegenseitiges TLS 1.2.'),
       l('Dosya adları tekrar etmemeli. Sertifikalar 1-2 yılda bir yenilenir.|File names must be unique. Certificates are renewed every one or two years.|Dateinamen müssen eindeutig sein. Zertifikate werden alle ein bis zwei Jahre erneuert.'),
+      l('Ford\'un eski, herkese açık X12 kılavuzları 830 ve 856 mesajlarını anlatır. Güncel hâlleri doğrulanmadı. X12 kullanıyorsanız sevk bildirimini X12 856 yapın ve ilk dosyayı kılavuzunuzla karşılaştırın.|Old public X12 guides of Ford describe the 830 and 856 messages. Their current state was not verified. If you use X12, set the despatch advice to X12 856 and compare the first file with your guide.|Alte öffentliche X12-Leitfäden von Ford beschreiben die Nachrichten 830 und 856. Der aktuelle Stand wurde nicht geprüft. Nutzen Sie X12, stellen Sie das Lieferavis auf X12 856 und vergleichen Sie die erste Datei mit Ihrem Leitfaden.'),
       l('Ford Otosan için herkese açık bilgi bulunamadı.|No public information was found for Ford Otosan.|Für Ford Otosan wurden keine öffentlichen Angaben gefunden.'),
     ],
     partner: { ...global, name: 'Ford', asnFormat: 'desadv-07A', desadvSubset: undefined, invoiceFormat: 'none' }, connections: [{ kind: 'sftp', values: { auth: 'both' } }, { kind: 'as2', values: {} }, { kind: 'oftp2', values: { tls: true, minTls: '1.2' } }],

@@ -13,9 +13,10 @@ export interface Stored<T> { id: number; created_at: string; updated_at: string;
 export interface Partner {
   name: string; role: 'customer' | 'carrier' | 'supplier'; active?: boolean; street?: string; zip?: string; city?: string; country?: string; vatId?: string; contact?: string; notes?: string;
   customerId?: string; supplierNo?: string; duns?: string; ediIds?: string[];
-  asnFormat?: 'none' | '4913' | 'desadv-96A' | 'desadv-07A' | 'desadv-20B'; invoiceFormat?: 'none' | 'invoic-96A' | 'invoic-07A'; connectionId?: number; test?: boolean; sendContrl?: boolean;
+  asnFormat?: 'none' | '4913' | 'desadv-96A' | 'desadv-07A' | 'desadv-20B' | 'x12-856'; invoiceFormat?: 'none' | 'invoic-96A' | 'invoic-07A' | 'x12-810'; connectionId?: number; test?: boolean; sendContrl?: boolean;
   charset?: string; fileName?: string; lineBreaks?: boolean; ownEdiId?: string; ownEdiQualifier?: string; partnerEdiId?: string; partnerEdiQualifier?: string; desadvSubset?: string; invoicSubset?: string;
   unloadingLoc?: string; pointOfUseLoc?: string; application?: string; ackRequested?: boolean; una?: boolean; weekRule?: 'iso' | 'first-jan';
+  x12Version?: string; x12Hierarchy?: 'load' | 'pack'; x12Piece?: 'PC' | 'EA'; x12Cumulative?: boolean; x12Separators?: string; x12OwnGroupId?: string; x12PartnerGroupId?: string;
   needsUnloadingPoint?: boolean; needsOrderNo?: boolean; needsTruckPlate?: boolean; needsTrailerPlate?: boolean; needsCarrierId?: boolean; needsLicencePlate?: boolean; knownPackagingOnly?: boolean;
   supplierNoLength?: number; shipmentNoLength?: number; deliveryNoteNoLength?: number; boxTemplate?: string; palletTemplate?: string; firmDays?: number; materialDays?: number;
   /** Id of the preset it was made from. */

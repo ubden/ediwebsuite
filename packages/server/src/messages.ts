@@ -2,15 +2,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { contrlFor, encodeText, readMessage, textOf, writeEdifact } from '@webedi/core';
+import { contrlFor, encodeText, functionalAckFor, readMessage, textOf, writeEdifact, writeX12 } from '@webedi/core';
 import type { Acknowledgement, BusinessDocument, Issue, ReadOptions, ReadResult } from '@webedi/core';
 import { storeSchedule } from './callOffs.ts';
-import { audit, getSetting, localNow, stamp, system, takeNumbers } from './context.ts';
+import { audit, company, getSetting, localNow, stamp, system, takeNumbers } from './context.ts';
 import type { Actor, Ctx } from './context.ts';
 import { storeIncomingInvoice } from './invoices.ts';
 import { findPartner, rowOf, rowsOf } from './master.ts';
 import type { Partner, Stored } from './master.ts';
-import { envelopeFor } from './outgoing.ts';
+import { envelopeFor, ownX12Id, x12EnvelopeFor } from './outgoing.ts';
 import { queueWebhooks, wakeQueue } from './queue.ts';
 import { UserError } from './texts.ts';
 
@@ -126,17 +126,19 @@ function process(ctx: Ctx, id: number, { result, partner }: Read): void {
       if (b.kind === 'schedule') issues.push(...storeSchedule(ctx, partner.id, id, documentId, b));
       if (b.kind === 'invoice') storeIncomingInvoice(ctx, partner.id, id, b);
     }
-    if (d.acknowledgement) { insert('acknowledgement', d.acknowledgement); applyAcknowledgement(ctx, id, d.acknowledgement, partner?.id); }
+    if (d.acknowledgement) { insert('acknowledgement', d.acknowledgement); applyAcknowledgement(ctx, id, d.acknowledgement, partner?.id, result.format); }
   });
   const failed = result.format === 'unknown';
   // Small deviations from the format are listed, but nobody has to act on them: real files are full of them.
-  const attention = issues.some((i) => i.severity === 'error' || (i.severity === 'warning' && !/^(vda|edi)\./.test(i.code)));
+  const attention = issues.some((i) => i.severity === 'error' || (i.severity === 'warning' && !/^(vda|edi|x12)\./.test(i.code)));
   const first = docs[0];
   ctx.db.update('messages', id, {
     partner_id: partner?.id, charset: result.charset, format: result.format, status: failed ? 'failed' : attention ? 'attention' : 'processed', test: docs.some((d) => d.test),
     types: [...new Set(docs.map((d) => d.type))].join(', '), title: first ? textOf(first.title, 'en') : '', ref: first?.ref, interchange_ref: first?.interchangeRef, sender: first?.sender, recipient: first?.recipient, issues: JSON.stringify(issues),
   });
+  // A receipt is never answered with a receipt.
   if (partner?.data.sendContrl && result.format === 'edifact' && !docs.some((d) => d.type === 'CONTRL')) answerWithContrl(ctx, id, partner, result);
+  if (partner?.data.sendContrl && result.format === 'x12') answerWith997(ctx, id, partner, result);
 }
 
 function answerWithContrl(ctx: Ctx, id: number, partner: Stored<Partner>, result: ReadResult): void {
@@ -144,12 +146,27 @@ function answerWithContrl(ctx: Ctx, id: number, partner: Stored<Partner>, result
   const [ref] = takeNumbers(ctx, `interchange:${partner.id}`);
   const messages = result.interchanges.map((ic) => contrlFor(ic, result.issues));
   const w = writeEdifact(envelopeFor(ctx, partner.data, ref!), messages);
-  createOutgoing(ctx, system, { partner, bytes: encodeText(w.text, partner.data.charset ?? 'iso-8859-1').bytes, type: 'CONTRL', title: 'CONTRL', ref: ref!, interchangeRef: ref!, relatedId: id });
+  createOutgoing(ctx, system, { partner, bytes: encodeText(w.text, partner.data.charset ?? 'iso-8859-1').bytes, type: 'CONTRL', title: 'CONTRL', ref: ref!, interchangeRef: ref!, relatedId: id, format: 'edifact' });
+}
+
+function answerWith997(ctx: Ctx, id: number, partner: Stored<Partner>, result: ReadResult): void {
+  // Our own files can be taken in as well, for example to look at them again.
+  const theirs = result.x12.filter((ic) => ic.sender.id !== ownX12Id(company(ctx), partner.data).id);
+  const sets = theirs.flatMap((ic) => functionalAckFor(ic, result.issues));
+  if (sets.length === 0 || ctx.db.get("SELECT 1 FROM messages WHERE related_id = ? AND types = '997'", id)) return;
+  const [ref] = takeNumbers(ctx, `interchange:${partner.id}`); const envelope = x12EnvelopeFor(ctx, partner.data, ref!);
+  // The answer comes back to the one who was written to, in the version and with the test flag of the question.
+  const test = theirs.some((ic) => ic.test); const version = theirs.flatMap((ic) => ic.groups).find((g) => g.functional !== 'FA')?.version ?? '';
+  const w = writeX12({ ...envelope, ackRequested: false, test, ...(/^00[4-9]\d\d0/.test(version) ? { version: version.slice(0, 6) } : {}) }, sets);
+  createOutgoing(ctx, system, { partner, bytes: encodeText(w.text, partner.data.charset ?? 'iso-8859-1').bytes, type: '997', title: 'X12 997', ref: ref!, interchangeRef: ref!, relatedId: id, format: 'x12', test, issues: w.issues });
 }
 
 /** A receipt of the partner changes the status of what we sent. */
-function applyAcknowledgement(ctx: Ctx, id: number, a: Acknowledgement, partnerId: number | undefined): void {
-  const sent = a.kind === 'syntax'
+function applyAcknowledgement(ctx: Ctx, id: number, a: Acknowledgement, partnerId: number | undefined, format: string): void {
+  const sent = a.kind === 'syntax' && format === 'x12'
+    // X12 writes the same number with leading zeros in one place and without them in another.
+    ? ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND format = 'x12' AND types <> '997' AND ltrim(interchange_ref, '0') = ? AND (partner_id = ? OR ? = 0) ORDER BY id DESC LIMIT 1", a.ref.replace(/^0+/, ''), partnerId, partnerId ?? 0)
+    : a.kind === 'syntax'
     ? ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND interchange_ref = ? AND (partner_id = ? OR ? = 0) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId ?? 0)
     : ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND ref = ? AND (partner_id = ? OR ? = 0) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId ?? 0);
   if (!sent) return;
@@ -177,7 +194,7 @@ export function setMessageStatus(ctx: Ctx, id: number, status: MessageStatus): v
 // ------------------------------------------------------------ outgoing
 
 export interface Outgoing {
-  partner: Stored<Partner> | undefined; bytes: Uint8Array; type: string; title: string; ref: string; interchangeRef?: string; relatedId?: number; format?: string; fileName?: string; connectionId?: number; source?: string; issues?: Issue[];
+  partner: Stored<Partner> | undefined; bytes: Uint8Array; type: string; title: string; ref: string; interchangeRef?: string; relatedId?: number; format: string; /** Default is the setting of the partner. */ test?: boolean; fileName?: string; connectionId?: number; source?: string; issues?: Issue[];
 }
 export const fillName = (pattern: string, v: Record<string, string>): string => pattern.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '');
 /** Stores a file for sending and puts it into the queue. Without a connection it waits as a draft for a download. */
@@ -191,7 +208,7 @@ export function createOutgoing(ctx: Ctx, actor: Actor, o: Outgoing): MessageRow 
   const queued = connection !== undefined && connection.data.active !== false;
   const id = ctx.db.insert('messages', {
     direction: 'out', created_at: stamp(ctx), source: o.source ?? 'form', connection_id: connection?.id, partner_id: o.partner?.id, file_name: safeFileName(name), file_path: path, size: o.bytes.length, sha256: sha256(o.bytes),
-    format: o.format ?? 'edifact', charset: p?.charset ?? 'iso-8859-1', status: queued ? 'queued' : 'draft', test: p?.test ?? false, types: o.type, title: o.title, ref: o.ref, interchange_ref: o.interchangeRef, related_id: o.relatedId, issues: JSON.stringify(o.issues ?? []),
+    format: o.format, charset: p?.charset ?? 'iso-8859-1', status: queued ? 'queued' : 'draft', test: o.test ?? p?.test ?? false, types: o.type, title: o.title, ref: o.ref, interchange_ref: o.interchangeRef, related_id: o.relatedId, issues: JSON.stringify(o.issues ?? []),
   });
   if (queued) ctx.db.insert('jobs', { kind: 'send', connection_id: connection.id, message_id: id, status: 'waiting', run_at: stamp(ctx), created_at: stamp(ctx) });
   audit(ctx, actor, 'create', 'message', id, `${o.type} ${o.ref}`);

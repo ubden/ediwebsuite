@@ -13,7 +13,7 @@ import { MessageState, sourceNames } from '../ui/status.tsx';
 import { Reading } from './Read.tsx';
 
 const linkPath = { shipment: '/shipments/', invoice: '/invoices/', 'call-off': '/call-offs/', message: '/messages/' } as const;
-const receiptNames = { transport: 'Teslim onayı|Delivery receipt|Zustellbestätigung', syntax: 'Biçim onayı (CONTRL)|Syntax confirmation (CONTRL)|Syntaxbestätigung (CONTRL)', application: 'İş onayı|Application confirmation|Anwendungsbestätigung' } as const;
+const receiptNames = { transport: 'Teslim onayı|Delivery receipt|Zustellbestätigung', syntax: 'Biçim onayı (CONTRL, 997)|Syntax confirmation (CONTRL, 997)|Syntaxbestätigung (CONTRL, 997)', application: 'İş onayı|Application confirmation|Anwendungsbestätigung' } as const;
 
 /** The way of an outgoing message: sent, delivered, accepted. */
 function Way({ m }: { m: MessageDetail }) {

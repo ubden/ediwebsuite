@@ -37,7 +37,7 @@ async function prepare(ctx: Ctx, c: Open, s: As2Settings, m: MessageRow): Promis
   const own = s.sign === 'none' ? undefined : ownCertificate(ctx, s.ownCertificateId);
   if (own && !isValidNow(ctx, own.cert)) logStep(ctx, c.id, { level: 'warning', step: 'file', code: 'as2.own-certificate-expired' });
   const built = buildAs2Message({
-    from: s.localId, to: s.remoteId, payload: messageBytes(ctx, m), filename: m.file_name, contentType: s.contentType, subject: fillSubject(s.subject, m),
+    from: s.localId, to: s.remoteId, payload: messageBytes(ctx, m), filename: m.file_name, contentType: m.format === 'x12' && /^application\/edifact$/i.test(s.contentType) ? 'application/edi-x12' : s.contentType, subject: fillSubject(s.subject, m),
     ...(own ? { sign: { identity: own, digest: s.sign as DigestName, chain: own.chain } } : {}),
     ...(s.encrypt === 'none' ? {} : { encrypt: { recipients: [encryptionCertificate(ctx, s.partnerCertificateIds)], cipher: s.encrypt === 'des-ede3-cbc' ? '3des-cbc' as const : s.encrypt } }),
     ...(s.compress ? { compress: 'before-signing' as const } : {}),

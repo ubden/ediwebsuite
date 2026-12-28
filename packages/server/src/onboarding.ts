@@ -19,8 +19,10 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
   const doc = result.documents[0]; const all = result.documents.flatMap((d) => d.business);
   if (!doc) throw new UserError('nothing-inside', {}, 422);
   const customer: Party = Object.assign({}, ...all.map((b) => b.customer).reverse()) as Party; const supplier: Party = Object.assign({}, ...all.map((b) => b.supplier).reverse()) as Party;
-  const unb = result.interchanges?.[0]; const own = company(ctx);
+  // UNB and ISA name both sides in the same way.
+  const x12 = result.x12[0]; const unb = result.interchanges[0] ?? x12; const own = company(ctx); const group = x12?.groups[0];
   const known = (id: string | undefined): boolean => id !== undefined && [own.duns, own.ediId, own.odetteId].includes(id);
+  const usual = x12 ? x12.recipient.id === own.duns && x12.recipient.qualifier === '01' : unb?.recipient.id === own.ediId;
   const id = customer.id && !known(customer.id) ? customer.id : doc.sender;
   const older = doc.type === 'DELFOR' && /9\d[AB]$/.test(doc.release ?? '');
   const partner = clean({
@@ -29,8 +31,9 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
     ediIds: [...new Set([unb?.sender.id, doc.sender].filter((x): x is string => x !== undefined && x !== '' && x !== id))],
     partnerEdiId: unb?.sender.id, partnerEdiQualifier: unb?.sender.qualifier,
     // Only when the file calls us something else than the company settings do.
-    ownEdiId: unb && unb.recipient.id !== own.ediId ? unb.recipient.id : undefined, ownEdiQualifier: unb && unb.recipient.id !== own.ediId ? unb.recipient.qualifier : undefined,
-    asnFormat: result.format === 'vda' ? '4913' : older ? 'desadv-96A' : doc.subset ? 'desadv-20B' : 'desadv-07A', invoiceFormat: 'none', test: doc.test || undefined,
+    ownEdiId: unb && !usual ? unb.recipient.id : undefined, ownEdiQualifier: unb && !usual ? unb.recipient.qualifier : undefined,
+    ...(group ? { x12Version: /^00[4-9]0[1-9]0/.test(group.version) ? group.version : undefined, x12OwnGroupId: group.recipient !== x12.recipient.id ? group.recipient : undefined, x12PartnerGroupId: group.sender !== x12.sender.id ? group.sender : undefined } : {}),
+    asnFormat: result.format === 'vda' ? '4913' : result.format === 'x12' ? 'x12-856' : older ? 'desadv-96A' : doc.subset ? 'desadv-20B' : 'desadv-07A', invoiceFormat: 'none', test: doc.test || undefined,
     ...(result.format === 'vda' ? { boxTemplate: 'otl3-klt', palletTemplate: 'vda4902-a5' } : {}),
     charset: ['iso-8859-1', 'us-ascii', 'utf-8', 'iso-8859-9', 'cp273', 'cp500', 'cp1141'].includes(result.charset) ? (result.charset === 'us-ascii' ? 'iso-8859-1' : result.charset) : undefined,
   });
@@ -45,7 +48,7 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
       if (!parts.has(i.customerPart)) {
         parts.set(i.customerPart, clean({
           customerPart: i.customerPart, supplierPart: i.supplierPart, description: i.description?.slice(0, 35), unit: i.unit, orderNo: i.orderNo,
-          ...(box ? { boxCode: box.customer, perBox: box.capacity } : {}), ...(box && pallet ? { palletCode: pallet.customer, boxesPerPallet: pallet.capacity! / box.capacity! } : {}),
+          ...(box ? { boxCode: box.customer, perBox: box.capacity } : i.packaging[0]?.capacity ? { perBox: i.packaging[0].capacity } : {}), ...(box && pallet ? { palletCode: pallet.customer, boxesPerPallet: pallet.capacity! / box.capacity! } : {}),
         }));
       }
     }

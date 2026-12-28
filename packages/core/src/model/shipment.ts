@@ -24,8 +24,8 @@ export function packedQuantities(s: Pick<Shipment, 'items' | 'packages'>): numbe
 }
 
 /** Same packages of one item in a row: same packaging, quantity and batch. */
-interface PackGroup { units: HandlingUnit[]; first: HandlingUnit }
-function sameKind(units: readonly HandlingUnit[]): PackGroup[] {
+export interface PackGroup { units: HandlingUnit[]; first: HandlingUnit }
+export function sameKind(units: readonly HandlingUnit[]): PackGroup[] {
   const map = new Map<string, PackGroup>();
   for (const u of units) {
     const key = JSON.stringify([u.item, u.packagingCustomer, u.packagingSupplier, u.quantity, u.batch, u.owner, u.auxiliary]);

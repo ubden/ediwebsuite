@@ -1,6 +1,6 @@
 /** Call-offs: VDA 4905, 4915, 4916, DELFOR and DELJIT to DemandSchedule, and back to 4905 and DELFOR. */
 import { addDays, monthRange, toYYMMDD } from '../common.ts';
-import type { Party, WeekRule } from '../common.ts';
+import type { Issue, Party, WeekRule } from '../common.ts';
 import { ediNumber, flat, groups, isGroup, seg, segs, val } from '../edifact/index.ts';
 import type { EdifactResult, Group, MessageInput, Segment, SegmentInput } from '../edifact/index.ts';
 import { ediPeriod } from '../edifact/engine.ts';
@@ -19,14 +19,19 @@ const headerParties = (t: VdaTransmission): { customer: Party; supplier: Party }
   customer: pick({ id: t.header ? fieldText(t.header, 'customerNo')?.trim() : undefined }), supplier: pick({ id: t.header ? fieldText(t.header, 'supplierNo')?.trim() : undefined }),
 });
 
-function vdaDemands(slots: ScheduleSlot[], normal: DemandType): Demand[] {
-  return slots.filter((s) => !['end', 'none', 'switch'].includes(s.code ?? '') && !s.bad).map((s) => {
+/** A demand that cannot be read must not disappear in silence. */
+const lost = (severity: Issue['severity'], part: string, line: number, value: string, dec: string): Issue => ({ severity, code: 'doc.demand-lost', line, params: { part: part.trim(), value, dec } });
+
+function vdaDemands(slots: ScheduleSlot[], normal: DemandType, part: string, issues: Issue[] | undefined): Demand[] {
+  const demands = slots.filter((s) => !['end', 'none', 'switch'].includes(s.code ?? ''));
+  issues?.push(...demands.filter((s) => s.bad).map((s) => lost('error', part, s.line, s.raw, '37')));
+  return demands.filter((s) => !s.bad).map((s) => {
     const type: DemandType = s.code === 'backlog' ? 'backlog' : s.code === 'immediate' ? 'immediate' : s.code === 'rest' ? 'rest' : normal;
     return { type, period: s.code ? 'none' : s.period, quantity: s.quantity, raw: s.raw, ...pick({ from: s.from, to: s.to, time: s.time }) };
   });
 }
 
-export function scheduleFromVda(t: VdaTransmission, weekRule: WeekRule = 'iso'): DemandSchedule | undefined {
+export function scheduleFromVda(t: VdaTransmission, weekRule: WeekRule = 'iso', issues?: Issue[]): DemandSchedule | undefined {
   if (t.message !== '4905' && t.message !== '4915' && t.message !== '4916') return undefined;
   const h = t.header;
   const resetDate = h ? fieldDate(h, 'cumResetDate') : undefined;
@@ -36,7 +41,7 @@ export function scheduleFromVda(t: VdaTransmission, weekRule: WeekRule = 'iso'):
       date: h ? fieldDate(h, 'transmissionDate') : undefined, transmissionNo: h?.values.transmissionNew, transmissionNoOld: h?.values.transmissionOld,
     }),
   };
-  if (t.message === '4916') return { ...base, scope: 'sequence', replaces: 'period', items: sequenceItems(t) };
+  if (t.message === '4916') return { ...base, scope: 'sequence', replaces: 'period', items: sequenceItems(t, issues) };
   const long = t.message === '4905';
   const items = t.body.filter((r) => r.id === (long ? '512' : '552')).map((r): ScheduleItem => {
     const item: ScheduleItem = {
@@ -81,18 +86,19 @@ export function scheduleFromVda(t: VdaTransmission, weekRule: WeekRule = 'iso'):
         Object.assign(item, pick({ horizonEnd: fieldDate(extra, 'horizonEnd'), pointOfUse: fieldText(extra, 'pointOfUse')?.trim() }));
       }
     }
-    item.demands = vdaDemands(scheduleSlots(r, weekRule), long ? 'agreement' : 'firm');
+    item.demands = vdaDemands(scheduleSlots(r, weekRule), long ? 'agreement' : 'firm', item.customerPart, issues);
     return item;
   });
   return { ...base, scope: long ? 'long-term' : 'short-term', replaces: long ? 'all' : 'period', items };
 }
 
 /** One item per part and unloading point, one demand per vehicle. */
-function sequenceItems(t: VdaTransmission): ScheduleItem[] {
+function sequenceItems(t: VdaTransmission, issues: Issue[] | undefined): ScheduleItem[] {
   const items = new Map<string, ScheduleItem>();
   for (const v of t.body.filter((r) => r.id === '662')) {
     for (const p of children(v, '664')) {
       const customerPart = fieldText(p, 'customerPart') ?? '';
+      if (p.values.quantity && fieldNumber(p, 'quantity') === undefined) { issues?.push(lost('error', customerPart, p.line, p.values.quantity, '37')); continue; }
       const unloadingPoint = (fieldText(p, 'unloadingPoint') ?? fieldText(v, 'unloadingPoint'))?.trim();
       const pointOfUse = (fieldText(p, 'pointOfUse') ?? fieldText(v, 'pointOfUse'))?.trim();
       const plant = fieldText(v, 'plant')?.trim();
@@ -122,7 +128,7 @@ export interface EdiReadOptions {
 const demandQty = ['113', '1', '84', '83', '40', '73', '187'];
 const sccType: Record<string, DemandType> = { 1: 'firm', 2: 'production', 3: 'material', 4: 'planning', 5: 'backlog', 10: 'immediate', 12: 'planning', 24: 'agreement' };
 
-export function scheduleFromEdifact(m: EdifactResult['messages'][number], options: EdiReadOptions = {}): DemandSchedule | undefined {
+export function scheduleFromEdifact(m: EdifactResult['messages'][number], options: EdiReadOptions = {}, issues?: Issue[]): DemandSchedule | undefined {
   const { message, root, interchange } = m;
   if (message.type !== 'DELFOR' && message.type !== 'DELJIT') return undefined;
   const bgm = seg(root, 'BGM');
@@ -152,8 +158,8 @@ export function scheduleFromEdifact(m: EdifactResult['messages'][number], option
       if (c.tag === 'LIN') {
         const inside = groups(c, 'NAD').filter((n) => ['ST', 'CN', 'DP'].includes(val(seg(n, 'NAD'), 1)));
         // D.96A may list the ship-to places below the part, each with its own quantities.
-        if (inside.length > 0) for (const n of inside) schedule.items.push(readLine(c, n, sequence, schedule, message, options));
-        else schedule.items.push(readLine(c, here, sequence, schedule, message, options));
+        if (inside.length > 0) for (const n of inside) schedule.items.push(readLine(c, n, sequence, schedule, message, options, issues));
+        else schedule.items.push(readLine(c, here, sequence, schedule, message, options, issues));
       } else if (c.tag === 'NAD') { if (g !== root || groups(c, 'LIN').length > 0) walk(c, ['ST', 'CN', 'DP', 'UC'].includes(val(seg(c, 'NAD'), 1)) ? c : here, sequence); }
       else walk(c, here, c.tag === 'SEQ' ? c : sequence);
     }
@@ -168,7 +174,7 @@ const locOf = (g: Group | undefined, qualifier: string): string | undefined => {
   return own ? (val(own, 2, 1) || val(own, 2, 4)).trim() || undefined : undefined;
 };
 
-function readLine(line: Group, shipTo: Group | undefined, sequence: Group | undefined, schedule: DemandSchedule, message: { type: string; release: string }, o: EdiReadOptions): ScheduleItem {
+function readLine(line: Group, shipTo: Group | undefined, sequence: Group | undefined, schedule: DemandSchedule, message: { type: string; release: string }, o: EdiReadOptions, issues: Issue[] | undefined): ScheduleItem {
   const parts = partNumbers(seg(line, 'LIN'), segs(line, 'PIA'));
   const unloading = o.unloadingLoc ?? '11'; const use = o.pointOfUseLoc ?? '159';
   const refs = references(line);
@@ -222,7 +228,12 @@ function readLine(line: Group, shipTo: Group | undefined, sequence: Group | unde
     else if (type === '194' || type === '48') {
       item.receipts.push({ quantity, ...pick({ date: dateOf(own, '50', '35', '171')?.from, deliveryNoteNo: b.ref, deliveryNoteDate: dateOf(ofRef, '171', '11')?.from }) });
     } else if (demandQty.includes(type)) {
-      item.demands.push(readDemand(type, quantity, b.scc, own, sequence, rule, item));
+      const raw = val(b.qty, 1, 2);
+      if (raw !== '' && ediNumber(raw) === undefined) { issues?.push(lost('error', item.customerPart, b.qty.no, raw, '37')); continue; }
+      const demand = readDemand(type, quantity, b.scc, own, sequence, rule, item); const date = own.find((d) => val(d, 1, 2) !== '');
+      item.demands.push(demand);
+      // The quantity stays, but nobody knows for when. The partner may use a notation of its own, so this alone does not reject the file.
+      if (date && !demand.from && !['backlog', 'immediate'].includes(demand.type) && own.every((d) => ediPeriod(val(d, 1, 2), val(d, 1, 3), rule) === undefined)) issues?.push(lost('warning', item.customerPart, date.no, val(date, 1, 2), '12'));
     }
   }
   return item;

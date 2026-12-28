@@ -50,7 +50,7 @@ Bu kapıların arayüzle ilgisi yoktur, oradan programa giriş yapılamaz.
 - Ortağa EFPA, EERP ya da MDN gitmeden önce dosya diske yazılır.
 - Yinelenen aktarım aynı baytları ve aynı kimlikleri kullanır, böylece ortak çift dosyayı tanır.
 - Gönderim, araları açılarak yinelenir. Sonunda olmazsa mesaj *Bugün > Bakılması gerekenler* altında görünür.
-- "Gönderildi, onay bekleniyor" durumu EERP ya da MDN ile "teslim edildi", CONTRL ya da APERAK ile "kabul edildi" olur.
+- "Gönderildi, onay bekleniyor" durumu EERP ya da MDN ile "teslim edildi", CONTRL, APERAK, 997 ya da 824 ile "kabul edildi" olur.
 
 ## Başka bir ürünle denendi
 

@@ -5,6 +5,7 @@ import { listCertificates } from './certificates.ts';
 import { company, getSetting, ownAs2Url } from './context.ts';
 import type { Ctx } from './context.ts';
 import { needRow, rowOf } from './master.ts';
+import { ownX12Id } from './outgoing.ts';
 
 export interface SheetRow { label: L10n; value: string | L10n; /** Something is not set yet. */ missing?: boolean }
 export interface Sheet { rows: SheetRow[]; certificateIds: number[] }
@@ -17,7 +18,8 @@ export function parameterSheet(ctx: Ctx, connectionId: number): Sheet {
   const text = (k: string): string | undefined => (typeof c[k] === 'string' && c[k] !== '' ? c[k] : undefined);
   const yes = l('Evet|Yes|Ja'); const no = l('Hayır|No|Nein');
   add('Firma|Company|Firma', [own.name, own.city, own.country].filter(Boolean).join(', '), true); add('DUNS', own.duns); add('Odette ID', own.odetteId);
-  add('Tedarikçi numaramız|Our supplier number|Unsere Lieferantennummer', partner?.supplierNo); add('UNB kimliğimiz|Our UNB ID|Unsere UNB-Kennung', [partner?.ownEdiId ?? own.ediId, partner?.ownEdiId ? partner.ownEdiQualifier : own.ediQualifier].filter(Boolean).join(':'));
+  add('Tedarikçi numaramız|Our supplier number|Unsere Lieferantennummer', partner?.supplierNo); if (partner?.asnFormat?.startsWith('x12') || partner?.invoiceFormat?.startsWith('x12')) { const x = ownX12Id(own, partner); add('ISA kimliğimiz|Our ISA ID|Unsere ISA-Kennung', x.id && `${x.qualifier}:${x.id}`); }
+  else add('UNB kimliğimiz|Our UNB ID|Unsere UNB-Kennung', [partner?.ownEdiId ?? own.ediId, partner?.ownEdiId ? partner.ownEdiQualifier : own.ediQualifier].filter(Boolean).join(':'));
   add('Protokol|Protocol|Protokoll', { oftp2: c.level === '4' ? 'OFTP 1.4' : 'OFTP 2.0', as2: 'AS2 (RFC 4130)', sftp: 'SFTP', ftp: 'FTPS', email: 'SMTP', folder: '', webhook: 'HTTPS' }[c.kind]);
   const certificates = [c.ownCertificateId, c.clientCertificateId]; const all = listCertificates(ctx);
   if (c.kind === 'oftp2') {

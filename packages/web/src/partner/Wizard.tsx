@@ -16,7 +16,7 @@ import { toast } from '../ui/toast.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
 const stepNames = ['Başlangıç|Start|Start', 'Firma ve kimlikler|Company and identifiers|Firma und Kennungen', 'Mesajlar ve etiket|Messages and labels|Nachrichten und Etiketten', 'Bağlantı|Connection|Verbindung'];
-const sectionsOf = [[], ['company', 'ids'], ['messages', 'edifact', 'checks', 'labels', 'cumulative'], []];
+const sectionsOf = [[], ['company', 'ids'], ['messages', 'edifact', 'x12', 'checks', 'labels', 'cumulative'], []];
 export const kinds = ['oftp2', 'as2', 'sftp', 'ftp', 'email', 'folder', 'webhook'] as const;
 export const kindHints: Record<string, string> = {
   oftp2: 'Avrupa otomotivinde en yaygın yol|The most common way in European automotive|Der übliche Weg in der europäischen Autoindustrie', as2: 'HTTPS üzerinden imzalı ve şifreli|Signed and encrypted over HTTPS|Signiert und verschlüsselt über HTTPS',
@@ -59,8 +59,10 @@ export function Wizard() {
   const preset = presets?.find((p) => p.id === presetId);
 
   const fill = (p: Preset | undefined, d: PartnerDraft | undefined): void => {
-    const name = String(d?.partner.name ?? ''); const known = p?.partner.name;
-    setPartner({ ...formDefaults(forms!.partner!), ...d?.partner, ...p?.partner, name: name && !/^\d+$/.test(name) ? name : known ?? name, ...(p && p.id !== 'global' && p.id !== 'classic' ? { preset: p.id } : {}) });
+    const name = String(d?.partner.name ?? ''); const known = p?.partner.name; const x12 = (v: unknown): boolean => String(v).startsWith('x12-');
+    // A partner who sends X12 wants X12 back, whatever the preset usually proposes.
+    const back = x12(d?.partner.asnFormat) && p && !x12(p.partner.asnFormat) ? { asnFormat: d!.partner.asnFormat, desadvSubset: undefined, invoicSubset: undefined, invoiceFormat: 'none' } : {};
+    setPartner({ ...formDefaults(forms!.partner!), ...d?.partner, ...p?.partner, ...back, name: name && !/^\d+$/.test(name) ? name : known ?? name, ...(p && p.id !== 'global' && p.id !== 'classic' ? { preset: p.id } : {}) });
   };
   useEffect(() => { if (forms) fill(preset, draft.data); }, [forms, presetId, draft.data]);
   const upload = useAction((f: File) => api.upload<{ id: number }[]>('/api/messages', [f]), { then: (r) => { void refresh('/api/messages'); set({ message: String(r[0]!.id) }); } });

@@ -107,7 +107,7 @@ const as2 = form('as2', 'AS2', [
   id('localId', 'text', 'Bizim AS2 kimliğimiz|Our AS2 ID|Unsere AS2-Kennung', { required: true, max: 128, code: true, half: true }),
   id('remoteId', 'text', 'Ortağın AS2 kimliği|AS2 ID of the partner|AS2-Kennung des Partners', { required: true, max: 128, code: true, half: true }),
   id('subject', 'text', 'Konu (Subject)|Subject|Betreff (Subject)', { default: '{type} {ref}', max: 200, half: true, help: 'Bazı ortaklar mesajı buna göre yönlendirir.|Some partners route messages by it.|Manche Partner steuern damit die Weiterleitung.' }),
-  id('contentType', 'text', 'İçerik türü|Content type|Inhaltstyp', { default: 'application/edifact', max: 100, code: true, half: true, advanced: true }),
+  id('contentType', 'text', 'İçerik türü|Content type|Inhaltstyp', { default: 'application/edifact', max: 100, code: true, half: true, advanced: true, help: 'X12 dosyaları application/edi-x12 olarak gider.|X12 files are sent as application/edi-x12.|X12-Dateien gehen als application/edi-x12 hinaus.' }),
   net('url', 'text', 'Ortağın adresi|Address of the partner|Adresse des Partners', { max: 1000, code: true, pattern: 'https?://.+', placeholder: 'https://as2.example.com/as2', help: 'Boşsa yalnız alınır.|Receiving only when blank.|Ohne Angabe nur Empfang.' }),
   net('basicUser', 'text', 'HTTP kullanıcısı|HTTP user|HTTP-Benutzer', { max: 200, code: true, half: true, advanced: true }),
   net('basicPassword', 'secret', 'HTTP parolası|HTTP password|HTTP-Passwort', { max: 500, half: true, advanced: true }),

@@ -8,7 +8,7 @@
 
 [English](README.md) · Arayüz Türkçe, İngilizce ve Almanca
 
-WebEDI Suite müşterinizin çağrılarını (VDA ve EDIFACT) okur, bir önceki sürümle karşılaştırır, sevkiyatı hazırlar, etiket basar.
+WebEDI Suite müşterinizin çağrılarını (VDA, EDIFACT ve ANSI X12) okur, bir önceki sürümle karşılaştırır, sevkiyatı hazırlar, etiket basar.
 Sevk bildirimini ve faturayı OFTP2, AS2, SFTP, FTPS, e-posta, webhook ya da düz bir klasörle gönderir.
 Bulut hesabı ve veritabanı sunucusu gerekmez. Verileriniz bilgisayarınızda kalır.
 
@@ -106,18 +106,18 @@ USB okuyucuyla geri okur. Etiket, sevk bildirimi ve irsaliye aynı paketleme ver
 |---|---|
 | **Ortaklar** | Hazır ayarlı sihirbaz. Kimlikler, tesisler, parçalar ve kutular bir çağrı dosyasından da alınabilir. Canlıya geçmeden neyin eksik olduğu listelenir |
 | **Bağlantılar** | OFTP2, AS2, SFTP, FTPS, e-posta, webhook, klasör. Test her adımı (ad, kapı, TLS, giriş, dosya) düz dille gösterir |
-| **Fatura** | Sevkiyattan INVOIC, müşterinin kestiği alacakla (VDA 4908) karşılaştırma |
+| **Fatura** | Sevkiyattan INVOIC ya da X12 810, müşterinin kestiği alacakla (VDA 4908) karşılaştırma |
 | **Entegrasyon** | REST API, imzalı webhook, CSV ve Excel aktarımı (sütun eşlemesi hatırlanır) |
 | **İşletme** | Üç yetkili kullanıcılar, denetim kaydı, şifreli yedek, HTTPS ile ofis ağı |
 
 ```mermaid
 flowchart TB
-  C([Müşteri]) -- "VDA 4905, DELFOR" --> R[Oku ve denetle]
+  C([Müşteri]) -- "VDA 4905, DELFOR, X12 830" --> R[Oku ve denetle]
   R <-- "REST, webhook, CSV" --> E[(ERP'niz)]
   R --> A[Çağrılar] --> S[Sevkiyat]
   S --> L[Etiketler, irsaliye]
-  S --> D["Sevk bildirimi: VDA 4913, DESADV"]
-  S --> I["Fatura: INVOIC"]
+  S --> D["Sevk bildirimi: VDA 4913, DESADV, X12 856"]
+  S --> I["Fatura: INVOIC, X12 810"]
   D & I --> Q([Müşteri])
 ```
 
@@ -133,8 +133,10 @@ flowchart TB
 | DESADV D.96A, D.97A, D.07A, D.20B (VDA 4987) | evet | D.96A, D.07A, D.20B |
 | INVOIC D.96A, D.97A, D.01B, D.07A (VDA 4938) | evet | D.96A, D.07A |
 | ORDERS, ORDRSP, RECADV, APERAK D.96A, CONTRL | evet | CONTRL |
+| ANSI X12 004010: 830 ve 862 çağrı, 824 | evet | hayır |
+| ANSI X12 004010: 856 sevk bildirimi, 810 fatura, 997 | evet | evet |
 
-"Yalnız motor": `packages/core` yazabilir, arayüzde ekranı yoktur. ANSI X12 tanınır ama okunmaz.
+"Yalnız motor": `packages/core` yazabilir, arayüzde ekranı yoktur. Ayrıntı: [ANSI X12](docs/tr/x12.md).
 
 ## Canlıya geçmeden önce bilin
 
@@ -142,6 +144,7 @@ flowchart TB
   mesajın doğru olduğuna müşteriniz karar verir. Örnek gönderin, onay alın.
 - **Gerçek müşteri bağlantısı, gerçek etiket yazıcısı ve el terminaliyle denenmedi.** Barkodlar resimden geri okundu.
   AS2 ve OFTP2 tek bilgisayarda ücretsiz mendelson programlarıyla denendi, ayrıntı [bağlantılar](docs/tr/baglantilar.md) belgesinde.
+- **ANSI X12 gerçek bir müşteri dosyasıyla denenmedi.** İlk 856 dosyanızı müşterinin kılavuzuyla karşılaştırın, bkz. [ANSI X12](docs/tr/x12.md).
 - **Elle yalnız Windows'ta denendi.** Linux ve macOS aynı kodu kullanır. Orada bir sorun görürseniz kayıt açın.
 - **Telefon uygulaması Chrome ile otomatik denendi,** gerçek iPhone ve Android telefonlarda henüz denenmedi. Docker imajı her değişiklikte GitHub'da denenir.
 - **Etiket yerleşimleri** Odette LL08 v2.3 ve OTL v1.4 belgelerinden alındı, VDA 4994 v2.0'dan değil. VDA 4902 için resmî
@@ -156,6 +159,7 @@ Diğer sınırlar [etiket](packages/label/README.md) ve [protokol](packages/prot
 ## Belgeler
 
 - [Bağlantılar](docs/tr/baglantilar.md): OFTP2, AS2 ve diğerleri, kapılar, sertifikalar
+- [ANSI X12](docs/tr/x12.md): ortağı kurmak, çağrının okunması, sınırlar
 - [İşletme](docs/tr/isletme.md): ofis ağı, otomatik başlatma, yedek, güncelleme, başka bilgisayara taşıma
 - [Telefon ve tablet](docs/tr/telefon.md): ana ekranda uygulama, sertifika
 - [Docker ve PostgreSQL](docs/tr/docker.md): sunucuda, isteğe bağlı

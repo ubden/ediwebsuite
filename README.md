@@ -8,7 +8,7 @@
 
 [Türkçe](README.tr.md) · User interface in Turkish, English and German
 
-WebEDI Suite reads the call-offs of your customers (VDA and EDIFACT), compares them with the last version, prepares shipments, prints
+WebEDI Suite reads the call-offs of your customers (VDA, EDIFACT and ANSI X12), compares them with the last version, prepares shipments, prints
 transport labels, and sends despatch advices and invoices over OFTP2, AS2, SFTP, FTPS, e-mail, webhook or a plain folder.
 There is no cloud account and no database server. Your data stays on your computer.
 
@@ -108,18 +108,18 @@ picture or USB scanner. The label, the despatch advice and the delivery note com
 |---|---|
 | **Partners** | Wizard with presets, or take identifiers, plants, parts and boxes from a call-off file. A checklist shows what is missing before go-live |
 | **Connections** | OFTP2, AS2, SFTP, FTPS, e-mail, webhook, folder. The test shows each step (name, port, TLS, sign-in, file) in plain words |
-| **Invoices** | INVOIC from the shipment, comparison with self-billing (VDA 4908) |
+| **Invoices** | INVOIC or X12 810 from the shipment, comparison with self-billing (VDA 4908) |
 | **Integration** | REST API, signed webhooks, import from CSV and Excel with remembered columns |
 | **Operation** | Users with three roles, audit log, encrypted backup, office network with HTTPS |
 
 ```mermaid
 flowchart TB
-  C([Customer]) -- "VDA 4905, DELFOR" --> R[Read and check]
+  C([Customer]) -- "VDA 4905, DELFOR, X12 830" --> R[Read and check]
   R <-- "REST, webhook, CSV" --> E[(Your ERP)]
   R --> A[Call-offs] --> S[Shipment]
   S --> L[Labels, delivery note]
-  S --> D["Despatch advice: VDA 4913, DESADV"]
-  S --> I["Invoice: INVOIC"]
+  S --> D["Despatch advice: VDA 4913, DESADV, X12 856"]
+  S --> I["Invoice: INVOIC, X12 810"]
   D & I --> Q([Customer])
 ```
 
@@ -135,8 +135,10 @@ flowchart TB
 | DESADV D.96A, D.97A, D.07A, D.20B (VDA 4987) | yes | D.96A, D.07A, D.20B |
 | INVOIC D.96A, D.97A, D.01B, D.07A (VDA 4938) | yes | D.96A, D.07A |
 | ORDERS, ORDRSP, RECADV, APERAK D.96A, CONTRL | yes | CONTRL |
+| ANSI X12 004010: 830 and 862 call-off, 824 | yes | no |
+| ANSI X12 004010: 856 ship notice, 810 invoice, 997 | yes | yes |
 
-"Engine only": `packages/core` can write it, the user interface has no screen for it. ANSI X12 is recognised but not read.
+"Engine only": `packages/core` can write it, the user interface has no screen for it. More about [ANSI X12](docs/x12.md).
 
 ## Please note before you go live
 
@@ -144,6 +146,7 @@ flowchart TB
   message is right, so send samples and get an approval.
 - **Not tested with a real customer connection, a real label printer or a hand scanner.** Barcodes were read back from pictures.
   AS2 and OFTP2 were tested on one computer against the free mendelson programs, see [connections](docs/connections.md).
+- **ANSI X12 was not tested with a file of a real customer.** Compare your first 856 with the guide of the customer, see [ANSI X12](docs/x12.md).
 - **Tried by hand on Windows only.** Linux and macOS use the same code. Please open an issue if something is wrong there.
 - **The phone app was tested automatically with Chrome,** not yet on real iPhones and Android phones. The Docker image is tested on GitHub with every change.
 - **Label grids** come from the Odette documents LL08 v2.3 and OTL v1.4, not from VDA 4994 v2.0. No official small box
@@ -158,6 +161,7 @@ More limits are listed in the [label](packages/label/README.md) and [protocol](p
 ## Documentation
 
 - [Connections](docs/connections.md): OFTP2, AS2 and the others, ports, certificates
+- [ANSI X12](docs/x12.md): setting up a partner, how call-offs are read, limits
 - [Operation](docs/operation.md): office network, automatic start, backup, update, moving to another computer
 - [Phone and tablet](docs/phone.md): app on the home screen, certificate
 - [Docker and PostgreSQL](docs/docker.md): on a server, optional

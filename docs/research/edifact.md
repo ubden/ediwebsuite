@@ -708,6 +708,8 @@ Pairs from [edifactory.de](https://edifactory.de/x12/map-x12-edifact). These are
 | 997 Functional Ack | CONTRL | AK1/AK9 ↔ UCF/UCI; AK2/AK5 ↔ UCM; AK3 ↔ UCS; AK4 ↔ UCD |
 | 850 / 855 / 860 / 861 / 824 / 820 | ORDERS / ORDRSP / ORDCHG / RECADV / APERAK / REMADV | – |
 
+What WebEDI reads and writes: [ANSI X12](../x12.md).
+
 **Detection:** ISA is fixed length, 106 characters including the terminator. 1-based positions: 4 = element separator, 83 = repetition separator (version 4020 and later), 105 = component separator, 106 = segment terminator. Source: search summaries of the [Oracle](https://docs.oracle.com/cd/E19398-01/820-1275/agdgf/index.html) and [BizTalk](https://learn.microsoft.com/en-us/biztalk/core/configuring-charset-and-separators-x12) docs; I did not open those pages.
 
 ---

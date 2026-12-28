@@ -47,8 +47,8 @@ export interface Field {
   advanced?: boolean;
   /** Half of the row. */
   half?: boolean;
-  /** Shown only when all of these fields have one of the values. */
-  showIf?: Record<string, readonly unknown[]>;
+  /** Shown only when all of these fields have one of the values. A list holds alternatives. */
+  showIf?: Record<string, readonly unknown[]> | readonly Record<string, readonly unknown[]>[];
 }
 export interface FormSection { id: string; title: L10n; help?: L10n }
 export interface Form { id: string; title: L10n; sections: FormSection[]; fields: Field[] }
@@ -61,7 +61,7 @@ export const keptSecret = '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022';
 
 /** A value that was never given counts as switched off or blank. New records start with the defaults, see formDefaults. */
 export const isVisible = (f: Field, values: FormValues): boolean =>
-  Object.entries(f.showIf ?? {}).every(([name, allowed]) => allowed.includes(values[name] ?? false));
+  [f.showIf ?? {}].flat().some((one) => Object.entries(one).every(([name, allowed]) => allowed.includes(values[name] ?? false)));
 
 export const formDefaults = (form: Pick<Form, 'fields'>): FormValues =>
   Object.fromEntries(form.fields.filter((f) => f.default !== undefined).map((f) => [f.name, structuredClone(f.default)]));

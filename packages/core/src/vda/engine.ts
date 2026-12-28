@@ -208,6 +208,7 @@ export interface ScheduleSlot {
   time?: string;
   quantity: number;
   status?: string;
+  /** Date or quantity cannot be read. */
   bad?: boolean;
 }
 
@@ -242,11 +243,13 @@ export function scheduleSlots(callOff: VdaRecord, rule: WeekRule = 'iso'): Sched
       const code = SPECIAL[raw];
       if (code) {
         slot.code = code;
+        if (r.values[`q${i}`] && vdaNumber(r.values[`q${i}`]) === undefined) slot.bad = true;
         out.push(slot);
         if (code === 'switch') periods = true;
         if (code === 'end' || code === 'none') { if (r.id === '554') break; return out; }
         continue;
       }
+      if (r.values[`q${i}`] && vdaNumber(r.values[`q${i}`]) === undefined) slot.bad = true;
       if (periods) Object.assign(slot, parsePeriod(raw, rule) ?? { bad: true });
       else { const d = parseYYMMDD(raw); if (d) { slot.from = d; slot.to = d; } else slot.bad = true; }
       const time = parseHHMM(r.values[`t${i}`] ?? '');

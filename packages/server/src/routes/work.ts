@@ -14,7 +14,7 @@ import { printLabels, printers, shipmentLabels } from '../labels.ts';
 import { overdueReceipts } from '../messages.ts';
 import { needRow } from '../master.ts';
 import { buildInvoice } from '../outgoing.ts';
-import { boxCount, cancelShipment, createEmptyShipment, createShipments, deleteDraft, previewAsn, saveShipment, sendShipment, shipmentIssues, shipmentRow } from '../shipments.ts';
+import { boxCount, canCancelAsn, cancelShipment, createEmptyShipment, createShipments, deleteDraft, previewAsn, saveShipment, sendShipment, shipmentIssues, shipmentRow } from '../shipments.ts';
 import type { ShipmentRow } from '../shipments.ts';
 import { UserError } from '../texts.ts';
 import { activeConnection, failure } from './connections.ts';
@@ -49,7 +49,7 @@ function shipmentDetail(ctx: Ctx, id: number): ShipmentDetail {
   const r = ctx.db.get<ShipmentJoin>(`${shipmentSql} WHERE s.id = ?`, id);
   if (!r) throw new UserError('not-found', {}, 404);
   const format = ctx.db.get<{ f: string | null }>("SELECT data ->> 'asnFormat' AS f FROM partners WHERE id = ?", r.partner_id)?.f ?? 'none';
-  return { ...shipmentItem(r), data: JSON.parse(r.data) as Shipment, issues: r.status === 'draft' ? shipmentIssues(ctx, id) : [], asnFormat: format, canNotifyCancel: format.startsWith('desadv'), sentAt: r.sent_at };
+  return { ...shipmentItem(r), data: JSON.parse(r.data) as Shipment, issues: r.status === 'draft' ? shipmentIssues(ctx, id) : [], asnFormat: format, canNotifyCancel: canCancelAsn(format), sentAt: r.sent_at };
 }
 
 const invoiceSql = `SELECT i.*, p.name AS partner_name, m.status AS message_status FROM invoices i LEFT JOIN partners p ON p.id = i.partner_id LEFT JOIN messages m ON m.id = i.message_id`;

@@ -5,13 +5,16 @@ import { addressFields, form, inSection, options, section } from './build.ts';
 const templateOptions = Object.values(labelTemplates).map((t) => ({ value: t.id, label: t.name }));
 const c = inSection('company'); const i = inSection('ids'); const m = inSection('messages'); const e = inSection('edifact');
 const k = inSection('checks'); const lb = inSection('labels'); const cum = inSection('cumulative');
-const customer = { showIf: { role: ['customer'] } } as const;
+const x = inSection('x12');
+const customer = { showIf: { role: ['customer'] } } as const; const notice = { showIf: { role: ['customer'], asnFormat: ['x12-856'] } } as const;
+const anyX12 = { showIf: [notice.showIf, { role: ['customer'], invoiceFormat: ['x12-810'] }] };
 
 export const partnerForm = form('partner', 'Ortak|Partner|Partner', [
   section('company', 'Firma|Company|Firma'),
   section('ids', 'Kimlikler|Identifiers|Kennungen', 'Gelen dosya bu kimliklerle ortağa bağlanır.|Incoming files are assigned to the partner by these.|Eingehende Dateien werden darüber dem Partner zugeordnet.'),
   section('messages', 'Mesajlar|Messages|Nachrichten'),
-  section('edifact', 'EDIFACT ayrıntıları|EDIFACT details|EDIFACT-Einzelheiten'),
+  section('edifact', 'EDIFACT ve X12 kimlikleri|EDIFACT and X12 identifiers|Kennungen für EDIFACT und X12'),
+  section('x12', 'X12 ayrıntıları|X12 details|X12-Einzelheiten'),
   section('checks', 'Göndermeden önce denetle|Checks before sending|Prüfungen vor dem Senden'),
   section('labels', 'Etiket|Labels|Etiketten'),
   section('cumulative', 'Çağrı ve kümülatif|Call-offs and cumulative quantities|Abrufe und Fortschrittszahlen'),
@@ -27,29 +30,37 @@ export const partnerForm = form('partner', 'Ortak|Partner|Partner', [
   i('customerId', 'text', 'Ortağın numarası|Number of the partner|Nummer des Partners', { max: 35, code: true, half: true, help: 'VDA müşteri numarası ya da NAD kodu. Nakliyecide sefer belgesindeki kod.|VDA customer number or NAD code. For a carrier, its code on the shipping papers.|VDA-Kundennummer oder NAD-Code. Beim Spediteur sein Code auf den Versandpapieren.' }),
   i('supplierNo', 'text', 'Bize verdiği tedarikçi numarası|Our supplier number there|Unsere Lieferantennummer dort', { max: 35, code: true, half: true, ...customer }),
   i('duns', 'text', 'DUNS', { pattern: '\\d{9}', code: true, half: true, patternHelp: '9 rakam|9 digits|9 Ziffern' }),
-  i('ediIds', 'lines', 'Diğer kimlikler|Other identifiers|Weitere Kennungen', { help: 'UNB gönderen kodları ve başka müşteri numaraları, her satıra bir tane|UNB sender codes and other customer numbers, one per line|UNB-Absendercodes und weitere Kundennummern, je Zeile eine', placeholder: 'O00130000…' }),
+  i('ediIds', 'lines', 'Diğer kimlikler|Other identifiers|Weitere Kennungen', { help: 'UNB ve ISA gönderen kodları ve başka müşteri numaraları, her satıra bir tane|UNB and ISA sender codes and other customer numbers, one per line|Absendercodes aus UNB und ISA und weitere Kundennummern, je Zeile eine', placeholder: 'O00130000…' }),
 
-  m('asnFormat', 'select', 'Sevk bildirimi|Despatch advice|Lieferavis', { ...customer, half: true, options: options('none=Gönderilmez|Not sent|Wird nicht gesendet\n4913=VDA 4913\ndesadv-96A=DESADV D.96A\ndesadv-07A=DESADV D.07A (VDA 4987)\ndesadv-20B=DESADV D.20B (VDA 4987)') }),
-  m('invoiceFormat', 'select', 'Fatura|Invoice|Rechnung', { ...customer, half: true, options: options('none=Gönderilmez|Not sent|Wird nicht gesendet\ninvoic-96A=INVOIC D.96A\ninvoic-07A=INVOIC D.07A (VDA 4938)') }),
+  m('asnFormat', 'select', 'Sevk bildirimi|Despatch advice|Lieferavis', { ...customer, half: true, options: options('none=Gönderilmez|Not sent|Wird nicht gesendet\n4913=VDA 4913\ndesadv-96A=DESADV D.96A\ndesadv-07A=DESADV D.07A (VDA 4987)\ndesadv-20B=DESADV D.20B (VDA 4987)\nx12-856=ANSI X12 856') }),
+  m('invoiceFormat', 'select', 'Fatura|Invoice|Rechnung', { ...customer, half: true, options: options('none=Gönderilmez|Not sent|Wird nicht gesendet\ninvoic-96A=INVOIC D.96A\ninvoic-07A=INVOIC D.07A (VDA 4938)\nx12-810=ANSI X12 810') }),
   m('connectionId', 'ref', 'Gönderim bağlantısı|Connection for sending|Verbindung zum Senden', { ref: 'connection' }),
-  m('test', 'switch', 'Test aşamasında|In the test phase|In der Testphase', { default: true, half: true, help: 'EDIFACT mesajları test işaretiyle gider.|EDIFACT messages carry the test flag.|EDIFACT-Nachrichten tragen das Testkennzeichen.' }),
-  m('sendContrl', 'switch', 'EDIFACT alındısını otomatik gönder (CONTRL)|Send CONTRL automatically|CONTRL automatisch senden', { default: false, half: true }),
+  m('test', 'switch', 'Test aşamasında|In the test phase|In der Testphase', { default: true, half: true, help: 'EDIFACT ve X12 mesajları test işaretiyle gider.|EDIFACT and X12 messages carry the test flag.|EDIFACT- und X12-Nachrichten tragen das Testkennzeichen.' }),
+  m('sendContrl', 'switch', 'Alındıyı otomatik gönder (CONTRL, 997)|Send receipts automatically (CONTRL, 997)|Empfangsquittung automatisch senden (CONTRL, 997)', { default: false, half: true }),
   m('charset', 'select', 'Karakter seti|Character set|Zeichensatz', { default: 'iso-8859-1', half: true, options: options('iso-8859-1=ISO 8859-1 (UNOC)\nus-ascii=ASCII (UNOA, UNOB)\nutf-8=UTF-8 (UNOY)\niso-8859-9=ISO 8859-9, Türkçe|ISO 8859-9, Turkish|ISO 8859-9, Türkisch\ncp273=EBCDIC 273 (VDA)\ncp500=EBCDIC 500 (VDA)\ncp1141=EBCDIC 1141 (VDA)') }),
   m('fileName', 'text', 'Dosya adı|File name|Dateiname', { default: '{type}_{ref}_{date}{time}.edi', max: 120, code: true, advanced: true, help: 'Yer tutucular: {type} {ref} {date} {time} {number} {partner}|Placeholders: {type} {ref} {date} {time} {number} {partner}|Platzhalter: {type} {ref} {date} {time} {number} {partner}' }),
   m('lineBreaks', 'switch', 'Her kayıttan sonra satır sonu|Line break after each record|Zeilenumbruch nach jedem Satz', { default: true, advanced: true, half: true }),
 
-  e('ownEdiId', 'text', 'Bizim UNB kimliğimiz|Our UNB ID|Unsere UNB-Kennung', { max: 35, code: true, half: true, help: 'Boşsa firma ayarındaki kimlik|Blank = the one in the company settings|Leer = Kennung aus den Firmendaten' }),
+  e('ownEdiId', 'text', 'Bizim kimliğimiz (UNB, ISA)|Our ID (UNB, ISA)|Unsere Kennung (UNB, ISA)', { max: 35, code: true, half: true, help: 'Boşsa firma ayarındaki kimlik, X12 için DUNS numarası|Blank = the one in the company settings, for X12 the DUNS number|Leer = Kennung aus den Firmendaten, bei X12 die DUNS-Nummer' }),
   e('ownEdiQualifier', 'text', 'Türü|Qualifier|Art', { max: 4, code: true, half: true }),
-  e('partnerEdiId', 'text', 'Ortağın UNB kimliği|UNB ID of the partner|UNB-Kennung des Partners', { max: 35, code: true, half: true }),
+  e('partnerEdiId', 'text', 'Ortağın kimliği (UNB, ISA)|ID of the partner (UNB, ISA)|Kennung des Partners (UNB, ISA)', { max: 35, code: true, half: true }),
   e('partnerEdiQualifier', 'text', 'Türü|Qualifier|Art', { max: 4, code: true, half: true }),
   e('desadvSubset', 'text', 'DESADV alt küme kodu|DESADV subset code|DESADV-Subset', { max: 6, upper: true, code: true, half: true, placeholder: 'GAVF30', advanced: true }),
   e('invoicSubset', 'text', 'INVOIC alt küme kodu|INVOIC subset code|INVOIC-Subset', { max: 6, upper: true, code: true, half: true, placeholder: 'GAVA31', advanced: true }),
   e('unloadingLoc', 'select', 'Çağrıda boşaltma noktası (LOC kodu)|Unloading point in call-offs (LOC code)|Abladestelle im Abruf (LOC-Code)', { default: '11', half: true, advanced: true, options: options('11=11 (VDA 4984)\n7=7 (VW)\n9=9\n19=19') }),
   e('pointOfUseLoc', 'select', 'Kullanım yeri LOC kodu|LOC code of the point of use|LOC-Code der Verbrauchsstelle', { default: '159', half: true, advanced: true, options: options('159=159\n54=54\n18=18\n7=7') }),
   e('application', 'text', 'Uygulama referansı (UNB 0026)|Application reference (UNB 0026)|Anwendungsreferenz (UNB 0026)', { max: 14, code: true, half: true, advanced: true }),
-  e('ackRequested', 'switch', 'Alındı iste (UNB 0031)|Ask for a receipt (UNB 0031)|Quittung anfordern (UNB 0031)', { default: false, half: true, advanced: true }),
+  e('ackRequested', 'switch', 'Alındı iste (UNB 0031, ISA14)|Ask for a receipt (UNB 0031, ISA14)|Quittung anfordern (UNB 0031, ISA14)', { default: false, half: true, advanced: true }),
   e('una', 'switch', 'UNA segmenti yaz|Write the UNA segment|UNA-Segment schreiben', { default: true, half: true, advanced: true }),
   e('weekRule', 'select', 'Hafta sayımı|Week numbering|Wochenzählung', { default: 'iso', half: true, advanced: true, options: options('iso=ISO 8601\nfirst-jan=1. hafta 1 Ocakta başlar|Week 1 starts on 1 January|Woche 1 beginnt am 1. Januar') }),
+
+  x('x12Hierarchy', 'select', '856 düzeyleri|Levels of the 856|Ebenen der 856', { default: 'load', ...notice, help: 'Etiket numaraları ilkinde kalemin altında listelenir, ikincisinde her palet ve paket kendi düzeyidir.|The first one lists the label numbers at the item, in the second one every pallet and package is a level of its own.|Bei der ersten stehen die Labelnummern bei der Position, bei der zweiten ist jede Palette und jedes Packstück eine eigene Ebene.', options: options('load=Sevkiyat, kalem|Shipment, item|Sendung, Position\npack=Sevkiyat, palet, paket, kalem|Shipment, pallet, package, item|Sendung, Palette, Packstück, Position') }),
+  x('x12Piece', 'select', 'Adet birimi|Unit for pieces|Einheit für Stück', { default: 'PC', half: true, ...anyX12, options: options('PC=PC\nEA=EA') }),
+  x('x12Cumulative', 'switch', 'Kümülatif sevk miktarını yaz (SN104)|State the cumulative quantity shipped (SN104)|Gelieferte Fortschrittszahl angeben (SN104)', { default: true, half: true, ...notice }),
+  x('x12Version', 'text', 'Sürüm (GS08)|Version (GS08)|Version (GS08)', { ...anyX12, default: '004010', max: 12, upper: true, code: true, half: true, advanced: true, pattern: '00(?:40[1-9]|[5-9]0[1-9])0[A-Z0-9]{0,6}', patternHelp: '004010 ya da sonrası, gerekirse ekiyle: 004010AIAG|004010 or later, with a suffix if needed: 004010AIAG|004010 oder neuer, bei Bedarf mit Zusatz: 004010AIAG' }),
+  x('x12Separators', 'text', 'Ayraçlar|Separators|Trennzeichen', { ...anyX12, default: '*>~', max: 3, code: true, half: true, advanced: true, pattern: '([^A-Za-z0-9 .,^\\-])(?!\\1)([^A-Za-z0-9 .,^\\-])(?!\\1|\\2)[^A-Za-z0-9 .,^\\-]', patternHelp: 'Birbirinden farklı üç işaret|Three different characters|Drei verschiedene Zeichen', help: 'Sırayla eleman, bileşen, segment sonu|Element, component, end of segment, in this order|Der Reihe nach Element, Bestandteil, Segmentende' }),
+  x('x12OwnGroupId', 'text', 'Bizim grup kodumuz (GS02)|Our group code (GS02)|Unser Gruppencode (GS02)', { ...anyX12, min: 2, max: 15, code: true, half: true, advanced: true, help: 'Boşsa iletim kimliği|Blank = interchange ID|Leer = Kennung des Datenaustauschs' }),
+  x('x12PartnerGroupId', 'text', 'Ortağın grup kodu (GS03)|Group code of the partner (GS03)|Gruppencode des Partners (GS03)', { ...anyX12, min: 2, max: 15, code: true, half: true, advanced: true }),
 
   k('needsUnloadingPoint', 'switch', 'Boşaltma noktası zorunlu|Unloading point is mandatory|Abladestelle ist Pflicht', { default: true, half: true, ...customer }),
   k('needsOrderNo', 'switch', 'Sipariş numarası zorunlu|Order number is mandatory|Bestellnummer ist Pflicht', { default: false, half: true, ...customer }),

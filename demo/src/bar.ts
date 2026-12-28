@@ -4,7 +4,7 @@ import { getLang, onLang, t } from '../../packages/web/src/i18n.ts';
 
 const bar = document.getElementById('demo')!; const repository = 'https://github.com/ubden/ediwebsuite';
 const samples = import.meta.glob(['../../samples/*/*'], { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
-const names = { '4905-call-off.vda': 'VDA 4905', '4915-short-term.vda': 'VDA 4915', '4916-jis.vda': 'VDA 4916', '4913-asn.vda': 'VDA 4913', '4906-invoice.vda': 'VDA 4906', '4908-self-billing.vda': 'VDA 4908', 'delfor-d04a.edi': 'DELFOR D.04A', 'desadv-d07a.edi': 'DESADV D.07A', 'invoic-d07a.edi': 'INVOIC D.07A', 'contrl-41.edi': 'CONTRL 4.1' };
+const names = { '4905-call-off.vda': 'VDA 4905', '4915-short-term.vda': 'VDA 4915', '4916-jis.vda': 'VDA 4916', '4913-asn.vda': 'VDA 4913', '4906-invoice.vda': 'VDA 4906', '4908-self-billing.vda': 'VDA 4908', 'delfor-d04a.edi': 'DELFOR D.04A', 'desadv-d07a.edi': 'DESADV D.07A', 'invoic-d07a.edi': 'INVOIC D.07A', 'contrl-41.edi': 'CONTRL 4.1', '830-planning-schedule.x12': 'X12 830', '862-shipping-schedule.x12': 'X12 862', '856-ship-notice.x12': 'X12 856', '810-invoice.x12': 'X12 810', '997-acknowledgement.x12': 'X12 997' };
 
 /** Hands a file to the page that explains files, as if it had been dropped there. */
 async function open(name: string): Promise<void> {

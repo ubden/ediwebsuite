@@ -4,8 +4,8 @@ import { allUnits, packedQuantities, singlesOf } from '../model/shipment.ts';
 import type { Shipment } from '../model/types.ts';
 
 export interface ShipmentProfile {
-  /** 'vda4913' limits numbers to 8 digits. */
-  format?: 'vda4913' | 'desadv';
+  /** 'vda4913' limits numbers to 8 digits, 'x12' to 30 characters. */
+  format?: 'vda4913' | 'desadv' | 'x12';
   supplierNoLength?: number;
   shipmentNoLength?: number;
   deliveryNoteNoLength?: number;
@@ -34,19 +34,19 @@ export function checkShipment(s: Shipment, profile: ShipmentProfile = {}, contex
   const add = (severity: Severity, code: string, params: Issue['params'] = {}, field?: string): void => {
     out.push({ severity, code, ...(Object.keys(params).length > 0 ? { params } : {}), ...(field ? { field } : {}) });
   };
-  const vda = profile.format === 'vda4913';
+  const vda = profile.format === 'vda4913'; const longest = vda ? 8 : profile.format === 'x12' ? 30 : 35;
   if (s.items.length === 0) add('error', 'ship.no-items');
   if (!s.customer.id) add('error', 'ship.no-customer-id');
   if (!s.supplier.id) add('error', 'ship.no-supplier-id');
   else if (profile.supplierNoLength && s.supplier.id.length !== profile.supplierNoLength) add('error', 'ship.supplier-length', { value: s.supplier.id, length: profile.supplierNoLength });
-  const maxShipment = profile.shipmentNoLength ?? (vda ? 8 : 35);
+  const maxShipment = profile.shipmentNoLength ?? longest;
   if (!s.shipmentNo) add('error', 'ship.no-number', {}, 'shipmentNo');
   else {
     if (s.shipmentNo.length > maxShipment) add('error', 'ship.number-length', { value: s.shipmentNo, max: maxShipment }, 'shipmentNo');
     if (vda && !/^\d+$/.test(s.shipmentNo)) add('error', 'ship.number-digits', { value: s.shipmentNo }, 'shipmentNo');
     if (context.usedShipmentNos?.has(s.shipmentNo)) add('error', 'ship.number-used', { value: s.shipmentNo }, 'shipmentNo');
   }
-  const maxNote = profile.deliveryNoteNoLength ?? (vda ? 8 : 35);
+  const maxNote = profile.deliveryNoteNoLength ?? longest;
   for (const n of new Set(s.items.map((i) => i.deliveryNoteNo))) {
     if (!n) add('error', 'ship.no-note', {}, 'deliveryNoteNo');
     else if (n.length > maxNote) add('error', 'ship.note-length', { value: n, max: maxNote }, 'deliveryNoteNo');

@@ -24,9 +24,9 @@ export function DemandBars({ demands, unit }: { demands: readonly Demand[]; unit
     <div>
       <table className="w-full"><tbody>{shown.map((d, i) => (
         <tr key={i} className="align-middle">
-          <td className="w-44 py-0.75 pr-3 whitespace-nowrap">{when(d)}</td><td className="w-32 py-0.75 pr-3 whitespace-nowrap text-muted">{t(demandNames[d.type])}{d.ref ? ` ${d.ref}` : ''}</td>
+          <td className="py-0.75 pr-3 whitespace-nowrap sm:w-44">{when(d)}</td><td className="py-0.75 text-muted sm:w-32 sm:pr-3 sm:whitespace-nowrap">{t(demandNames[d.type])}{d.ref ? ` ${d.ref}` : ''}</td>
           <td className="hidden py-0.75 sm:table-cell"><div className={clsx('h-2.5 rounded-xs', demandColor[d.type])} style={{ width: `${Math.max(0.5, (d.quantity / max) * 100)}%` }} /></td>
-          <td className="num w-28 py-0.75 pl-3 text-right font-semibold whitespace-nowrap">{num(d.quantity)} <span className="font-normal text-muted">{unitName(unit)}</span></td>
+          <td className="num py-0.75 pl-3 text-right font-semibold whitespace-nowrap sm:w-28">{num(d.quantity)} <span className="font-normal text-muted">{unitName(unit)}</span></td>
         </tr>
       ))}</tbody></table>
       {demands.length > shown.length && <Button small look="ghost" className="mt-1" onClick={() => setAll(true)}>{t('{n} tarih daha|{n} more dates|{n} weitere Termine', { n: demands.length - shown.length })}</Button>}
@@ -53,7 +53,7 @@ function ScheduleView({ s, link }: { s: DemandSchedule; link?: ((part: string) =
   const [all, setAll] = useState(false); const items = all ? s.items : s.items.slice(0, 20);
   return (
     <div>
-      <Cells className="mb-4" items={[['Tür|Kind|Art', t(scopeNames[s.scope]!)], ['Müşteri|Customer|Kunde', partyText(s.customer)], ['Tedarikçi|Supplier|Lieferant', partyText(s.supplier)], ['Aktarım no.|Transmission no.|Übertragungsnummer', s.transmissionNo ? `${s.transmissionNoOld ?? '–'} → ${s.transmissionNo}` : s.documentNo, 'code'], ['Tarih|Date|Datum', date(s.date)], ['Parça|Parts|Teile', num(s.items.length)]]} />
+      <Cells className="mb-4" items={[['Tür|Kind|Art', t(scopeNames[s.scope]!)], ['Müşteri|Customer|Kunde', partyText(s.customer)], ['Tedarikçi|Supplier|Lieferant', partyText(s.supplier)], ['Aktarım no.|Transmission no.|Übertragungsnummer', s.transmissionNo ? `${s.transmissionNoOld ? `${s.transmissionNoOld} → ` : ''}${s.transmissionNo}` : s.documentNo, 'code'], ['Tarih|Date|Datum', date(s.date)], ['Parça|Parts|Teile', num(s.items.length)]]} />
       {items.map((i, n) => <ScheduleItemView key={n} item={i} link={link?.(i.customerPart)} />)}
       {s.items.length > items.length && <Button onClick={() => setAll(true)}>{t('{n} parça daha göster|Show {n} more parts|{n} weitere Teile anzeigen', { n: s.items.length - items.length })}</Button>}
     </div>
@@ -76,7 +76,7 @@ export function PackTree({ units, items, depth = 0 }: { units: readonly Handling
           <li key={i}>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 py-0.5">
               <I className="size-4 shrink-0 text-brand-text" />
-              {g.length > 1 && <span className="num font-semibold">{g.length} ×</span>}<span>{t(packNames[u.kind])}</span>
+              {g.length > 1 && <span className="num font-semibold">{g.length} ×</span>}<span>{t(packNames[u.kind === 'single' && /^(?:PLT|SKD)\d\d$/.test(u.packagingCustomer ?? '') ? 'master' : u.kind])}</span>
               <span className="code font-semibold">{u.serial}{g.length > 1 ? ` – ${g.at(-1)!.serial}` : ''}</span>
               {item && <span><span className="code whitespace-pre">{item.customerPart}</span> · <span className="num">{num(u.quantity)}</span> {unitName(item.unit)}</span>}
               {u.packagingCustomer && <span className="code text-muted">{u.packagingCustomer}</span>}
