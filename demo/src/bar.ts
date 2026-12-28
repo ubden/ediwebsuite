@@ -13,16 +13,18 @@ async function open(name: string): Promise<void> {
   history.pushState({ usr: { at: Date.now() }, key: name }, '', `${import.meta.env.BASE_URL}read`); dispatchEvent(new PopStateEvent('popstate', { state: history.state as unknown }));
 }
 function element<K extends keyof HTMLElementTagNameMap>(name: K, text: string, more: Partial<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] { return Object.assign(document.createElement(name), { textContent: text }, more); }
+/** Closing leaves a short line, so that nobody takes the demo for the full program. */
+let small = false;
 function draw(): void {
   const text = element('p', ''); text.append(
-    element('strong', 'Demo'),
-    element('span', t(' Her şey bu sekmede çalışır, yazdıklarınız dışarı gitmez. Sayfa yenilenince baştan başlar.| Everything runs in this tab and nothing you enter leaves it. Reloading starts over.| Alles läuft in diesem Tab, Ihre Eingaben verlassen ihn nicht. Beim Neuladen beginnt alles von vorn.')),
-    element('span', t(' Firmalar uydurma, bağlantılar taklittir.| The companies are invented and the connections are simulated.| Die Firmen sind erfunden, die Verbindungen simuliert.'), { className: 'demo-more' }),
+    element('strong', t('Demo modu|Demo mode|Demomodus')),
+    element('span', t(' Bu, tarayıcıda anlık çalışan, özellikleri kısıtlı bir gösterimdir. Tam sürüm tamamen ücretsizdir.| This is a live preview in your browser with limited features. The full version is completely free.| Dies ist eine Live-Vorschau im Browser mit eingeschränkten Funktionen. Die Vollversion ist völlig kostenlos.')),
+    element('small', t('Bağlantılar taklittir; yedekleme, güncelleme ve sertifikalar yalnızca tam sürümdedir. Yazdıklarınız dışarı gitmez, sayfa yenilenince silinir.|Connections are simulated; backups, updates and certificates are only in the full version. What you enter stays in this tab and is gone after a reload.|Verbindungen sind simuliert; Sicherung, Updates und Zertifikate gibt es nur in der Vollversion. Ihre Eingaben bleiben in diesem Tab und sind nach dem Neuladen gelöscht.')),
   );
   const pick = element('select', '', { onchange: () => { void open(pick.value); pick.value = ''; } }); const title = t('Örnek dosya aç|Open a sample file|Beispieldatei öffnen'); pick.setAttribute('aria-label', title);
   pick.append(new Option(title, '', true, true), ...Object.entries(names).map(([file, label]) => new Option(label, file))); pick.options[0]!.disabled = true;
-  const install = element('a', t('Bilgisayarınıza kurun|Install it|Installieren'), { href: `${repository}/blob/main/${getLang() === 'tr' ? 'README.tr.md' : 'README.md'}`, target: '_blank', rel: 'noreferrer' });
-  const close = element('button', '×', { type: 'button', onclick: () => bar.remove() }); close.setAttribute('aria-label', t('Kapat|Close|Schließen'));
-  bar.replaceChildren(text, pick, install, close); bar.hidden = false;
+  const install = element('a', t('Tam sürümü ücretsiz indir|Download the full version for free|Vollversion kostenlos laden'), { href: `${repository}/blob/main/${getLang() === 'tr' ? 'README.tr.md#kurulum' : 'README.md#install'}`, target: '_blank', rel: 'noreferrer' });
+  const close = element('button', '×', { type: 'button', onclick: () => { small = true; draw(); bar.querySelector('a')!.focus(); } }); close.setAttribute('aria-label', t('Küçült|Make smaller|Verkleinern'));
+  bar.classList.toggle('small', small); bar.replaceChildren(text, ...(small ? [install] : [pick, install, close])); bar.hidden = false;
 }
 onLang(draw); draw();
