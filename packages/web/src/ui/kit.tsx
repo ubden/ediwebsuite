@@ -193,6 +193,14 @@ export function Tabs({ items, value, onChange }: { items: TabItem[]; value?: str
   );
 }
 
+/** For a table of the class "cards": on a phone every row is a card (styles.css), and numbers carry the head of their column. */
+export function cards(table: HTMLTableElement | null): (() => void) | undefined {
+  if (!table) return undefined;
+  const name = (): void => { const heads = [...table.querySelectorAll('thead th')].map((h) => h.textContent); for (const row of table.querySelectorAll('tbody tr')) [...(row as HTMLTableRowElement).cells].forEach((c, i) => { if (heads[i]) c.dataset.head = heads[i]; c.toggleAttribute('data-none', c.textContent === '–'); }); };
+  name(); const watch = new MutationObserver(name); watch.observe(table, { childList: true, characterData: true, subtree: true });
+  return () => watch.disconnect();
+}
+
 // ------------------------------------------------------------ windows
 
 export function Dialog({ open, onClose, title, children, footer, wide, hint }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode; wide?: boolean; hint?: string }) {

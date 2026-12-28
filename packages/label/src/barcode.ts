@@ -83,6 +83,12 @@ export function encodeBarcode(symbology: Symbology, data: string): BarcodeSymbol
   return { symbology, data, widths, columns: widths.reduce((a, b) => a + b, 0), rows: 1 };
 }
 
+/** An address for the camera of a phone, one string of 0 and 1 per row. Needs a quiet zone of 4 modules. Not for labels. */
+export function qrCode(text: string): string[] {
+  const [raw] = bwipjs.raw({ bcid: 'qrcode', text }); if (!raw || !('pixs' in raw)) throw new Error('no pattern');
+  return Array.from({ length: raw.pixy }, (_, y) => raw.pixs.slice(y * raw.pixx, (y + 1) * raw.pixx).join(''));
+}
+
 const isIssue = (x: BarcodeSymbol | LabelIssue): x is LabelIssue => 'severity' in x;
 
 /** Applies the wide to narrow ratio. Other symbologies come back unchanged. */

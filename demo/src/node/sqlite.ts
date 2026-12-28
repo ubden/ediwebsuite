@@ -1,6 +1,7 @@
 /** The part of node:sqlite that the server uses, on SQLite for WebAssembly. The database is in the memory of the tab. */
 import start from '@sqlite.org/sqlite-wasm';
 import type { Database, PreparedStatement, Sqlite3Static } from '@sqlite.org/sqlite-wasm';
+import { notHere } from '../instead/not-here.ts';
 
 type Value = string | number | bigint | null | Uint8Array;
 let sqlite: Sqlite3Static;
@@ -29,5 +30,7 @@ class DatabaseSync {
   prepare(sql: string): StatementSync { return new StatementSync(this.#db, sql); }
   close(): void { this.#db.close(); }
 }
+/** There is no backup in the demo, and no file to write it to. */
+export const backup = (): Promise<never> => Promise.reject(notHere());
 /** Node 26 calls it Database. */
 export { DatabaseSync, DatabaseSync as Database };

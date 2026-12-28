@@ -10,6 +10,7 @@ import fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { getSetting } from './context.ts';
 import type { Ctx } from './context.ts';
+import { officeNetwork } from './lan.ts';
 import type { Allowed } from './lan.ts';
 import { Router, answerTo } from './router.ts';
 import { UserError, errorText } from './texts.ts';
@@ -20,6 +21,7 @@ const webDir = fileURLToPath(new URL('../../web/dist/', import.meta.url));
 /** Names this computer may be called by. Anything else is an attack through a foreign DNS name. */
 function ownNames(ctx: Ctx, lan: boolean): Set<string> {
   const names = new Set(['localhost', '127.0.0.1', '[::1]']);
+  for (const u of ctx.server?.addresses ?? []) names.add(u.hostname);
   if (lan) {
     names.add(hostname().toLowerCase());
     for (const list of Object.values(networkInterfaces())) for (const a of list ?? []) names.add(a.family === 'IPv6' ? `[${a.address}]` : a.address);
@@ -33,8 +35,11 @@ export interface HttpOptions { /** For the office network: who may come in. */ l
 
 export async function createHttp(ctx: Ctx, options: HttpOptions = {}): Promise<FastifyInstance> {
   const maxMb = getSetting<{ maxFileMb: number }>(ctx, 'general').maxFileMb;
+  // Where something in front takes care of https, only that one can tell the address of the caller. It is on this computer or in the same private network.
+  const near = officeNetwork();
+  const behind = ctx.server?.addresses.some((u) => u.protocol === 'https:') ?? false;
   const app = fastify({
-    logger: options.logger ? { level: 'warn' } : false, bodyLimit: 20 * 1024 * 1024, trustProxy: false, forceCloseConnections: true,
+    logger: options.logger ? { level: 'warn' } : false, bodyLimit: 20 * 1024 * 1024, trustProxy: behind ? (address: string, hop: number) => hop === 0 && near(address) : false, forceCloseConnections: true,
     ...(options.https ? { https: { ...options.https, minVersion: 'TLSv1.2' as const } } : {}),
   } as object) as unknown as FastifyInstance;
   // Strangers are cut off before the TLS handshake.

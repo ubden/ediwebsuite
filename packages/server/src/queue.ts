@@ -1,4 +1,5 @@
 /** Sends and fetches in the background. The state is in the database, so a restart loses nothing. */
+import { isAway } from './db.ts';
 import { stamp } from './context.ts';
 import type { Ctx } from './context.ts';
 import { rowOf, rowsOf } from './master.ts';
@@ -21,8 +22,10 @@ export const pollNow = (ctx: Ctx, id: number): void => queues.get(ctx)?.pollNow(
  * Repeating a refused sign-in can lock the account at the partner. After one refusal nothing is fetched any more
  * until the connection was changed or tested. Files that are sent by hand are still tried.
  */
-export const signInRefused = (ctx: Ctx, id: number): boolean =>
-  ctx.db.get("SELECT 1 FROM connections WHERE id = ? AND state = 'error' AND last_error ->> 'code' IN ('net.sign-in', 'net.host-key-new', 'net.host-key-changed') AND last_error_at >= updated_at", id) !== undefined;
+export const signInRefused = (ctx: Ctx, id: number): boolean => {
+  const c = ctx.db.get<{ last_error: string | null }>("SELECT last_error FROM connections WHERE id = ? AND state = 'error' AND last_error_at >= updated_at", id);
+  return Boolean(c?.last_error) && ['net.sign-in', 'net.host-key-new', 'net.host-key-changed'].includes((JSON.parse(c!.last_error!) as { code: string }).code);
+};
 
 export type WebhookEvent = 'message.received' | 'message.status' | 'shipment.sent';
 export function queueWebhooks(ctx: Ctx, event: WebhookEvent, id: number): void {
@@ -88,6 +91,8 @@ export function startQueue(ctx: Ctx): Queue {
   ctx.db.run("UPDATE messages SET status = 'queued' WHERE status = 'sending'");
   const busy = new Map<number, Promise<void>>(); const forced = new Set<number>(); const watchers = new Map<number, { key: string; stop(): void }>();
   let stopped = false; let soon: NodeJS.Timeout | undefined;
+  /** The database could not be reached, so the result of some work may be missing. */
+  let away = false;
 
   async function work(row: Stored<Connection>, poll: boolean): Promise<void> {
     await ctx.secrets.ready;
@@ -114,8 +119,18 @@ export function startQueue(ctx: Ctx): Queue {
     if (did && ctx.db.get('SELECT 1 FROM connections WHERE id = ?', c.id)) connectionState(ctx, c.id, problem);
   }
 
-  function tick(): void {
-    if (stopped) return;
+  /** Only for a while: nobody else must stop because of it. */
+  function tick(): void { if (!stopped) try { if (away) release(); look(); } catch (e) { if (!away) ctx.log.error(e, 'queue'); away = true; } }
+  /** As after a start: work without a result begins again with the same identity. */
+  function release(): void {
+    ctx.db.tx(() => {
+      for (const j of ctx.db.all<JobRow>("SELECT * FROM jobs WHERE status = 'running'").filter((x) => !busy.has(x.connection_id!))) {
+        ctx.db.update('jobs', j.id, { status: 'waiting' }); if (j.message_id) ctx.db.run("UPDATE messages SET status = 'queued' WHERE id = ? AND status = 'sending'", j.message_id);
+      }
+    });
+    away = false;
+  }
+  function look(): void {
     const now = stamp(ctx);
     const due = new Set(ctx.db.all<{ connection_id: number }>("SELECT DISTINCT connection_id FROM jobs WHERE status = 'waiting' AND run_at <= ?", now).map((r) => r.connection_id));
     for (const row of rowsOf(ctx, 'connections')) {
@@ -125,7 +140,7 @@ export function startQueue(ctx: Ctx): Queue {
       const poll = forced.delete(row.id) || (minutes !== undefined && (!next || next <= now) && !signInRefused(ctx, row.id));
       if (!poll && !(due.has(row.id) && weCall(row))) continue;
       if (poll) ctx.db.update('connections', row.id, { next_poll_at: new Date(ctx.now().getTime() + (minutes ?? 60) * 60_000).toISOString() });
-      const p = work(row, poll).catch((e: unknown) => ctx.log.error(e, 'queue')).finally(() => { busy.delete(row.id); if (!stopped) wake(); });
+      const p = work(row, poll).catch((e: unknown) => { ctx.log.error(e, 'queue'); if (isAway(e)) away = true; }).finally(() => { busy.delete(row.id); if (!stopped) wake(); });
       busy.set(row.id, p);
     }
   }

@@ -1,14 +1,13 @@
 /** Two or more complete installations that are partners of each other. */
 import { createServer, connect } from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { generateIdentity, toPem } from '@webedi/protocols';
 import type { Identity } from '@webedi/protocols';
-import { startApp } from '../src/app.ts';
 import type { App, AppOptions } from '../src/app.ts';
 import { importCertificate } from '../src/certificates.ts';
-import { createContext, hideSecrets, setSetting, system } from '../src/context.ts';
+import { hideSecrets, setSetting, system } from '../src/context.ts';
 import type { Ctx, Log } from '../src/context.ts';
 import type { FormValues } from '@webedi/core';
 import { connectionForms } from '../src/forms/index.ts';
@@ -16,7 +15,7 @@ import { rowOf, saveRow } from '../src/master.ts';
 import { createOutgoing, sendAgain } from '../src/messages.ts';
 import type { MessageRow } from '../src/messages.ts';
 import { wakeQueue } from '../src/queue.ts';
-import { client, collected, password, temporary } from './helpers.ts';
+import { client, collected, discard, open, password, temporary } from './helpers.ts';
 import type { Client } from './helpers.ts';
 
 export const sample = (name: string): Buffer => readFileSync(join(import.meta.dirname, '../../../samples', name));
@@ -59,17 +58,17 @@ export interface Site {
 /** `prepare` runs before the ports are opened, for the certificate of the server. */
 export async function site(network: FormValues | ((ctx: Ctx) => Promise<FormValues>) = {}, options: Partial<AppOptions> = {}): Promise<Site> {
   const dir = temporary();
-  const before = createContext({ dataDir: dir, dpapi: false }); await before.secrets.ready;
-  setSetting(before, 'network', typeof network === 'function' ? await network(before) : network); before.db.close();
+  const first = await open({ dataDir: dir, port: 0, dpapi: false, queue: false, log }); await first.ctx.secrets.ready;
+  setSetting(first.ctx, 'network', typeof network === 'function' ? await network(first.ctx) : network); await first.close();
   const list = <T>(sql: string, ...p: (string | number)[]): T[] => s.ctx.db.all<T>(sql, ...p);
   const jobOf = (j: any): Job => ({ ...j, error: j.last_error ? JSON.parse(j.last_error) : undefined, data: JSON.parse(j.data) });
   let cookie = '';
   const s: Site = {
     app: undefined as never, admin: undefined as never, dir, get ctx() { return s.app.ctx; },
-    async start() { s.app = await startApp({ dataDir: dir, port: 0, dpapi: false, log, ...options }); s.admin = client(s.app); /* The name of the cookie contains the port, which is another one after a restart here. */ s.admin.cookie = cookie.replace(/^webedi-\d+/, `webedi-${new URL(s.app.url).port}`); },
+    async start() { s.app = await open({ dataDir: dir, port: 0, dpapi: false, log, ...options }); s.admin = client(s.app); /* The name of the cookie contains the port, which is another one after a restart here. */ s.admin.cookie = cookie.replace(/^webedi-\d+/, `webedi-${new URL(s.app.url).port}`); },
     async close() { cookie = s.admin.cookie; await s.app.close(); },
     async restart() { await s.close(); await s.start(); },
-    async stop() { await s.app.close().catch(() => undefined); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); },
+    async stop() { await s.app.close().catch(() => undefined); await discard(dir); },
     own: async (id, name = `own ${++n}`) => (await importCertificate(s.ctx, system, ownFile(id, name))).id,
     partner: async (cert, name = `partner ${++n}`) => (await importCertificate(s.ctx, system, { name, kind: 'partner', file: Buffer.from(cert).toString('base64') })).id,
     connect: (values) => saveRow(s.ctx, system, 'connections', undefined, { name: `connection ${++n}`, active: true, ...values }).id,

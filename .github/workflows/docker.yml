@@ -1,0 +1,55 @@
+# Makes the image and goes through it from outside: with PostgreSQL and HTTPS as in docker/compose.yaml, and alone with SQLite. Nothing is published here.
+name: Docker
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: docker
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          sed "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/; s/^#COMPOSE_PROFILES=/COMPOSE_PROFILES=/; s|^#WEBEDI_URL=.*|WEBEDI_URL=https://localhost|" .env.example > .env
+          docker compose build
+      - name: With PostgreSQL and HTTPS
+        env:
+          NODE_TLS_REJECT_UNAUTHORIZED: 0
+        run: |
+          docker compose up -d --wait --wait-timeout 180
+          node ../scripts/test/smoke.mjs first https://localhost "$(docker compose logs --no-log-prefix web | sed -n 's/.*first account: //p' | tail -1)"
+          test "$(docker compose exec -T web id -u)" = 1000
+          test "$(docker compose exec -T db psql -U webedi -d webedi -Atc 'SELECT count(*) FROM webedi.messages')" -ge 6
+          docker compose down
+          docker compose up -d --wait --wait-timeout 180
+          node ../scripts/test/smoke.mjs again https://localhost
+      - name: The database goes away and comes back
+        run: |
+          docker compose restart db
+          for i in $(seq 60); do test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4170/api/state)" = 200 && break; sleep 1; done
+          node ../scripts/test/smoke.mjs again http://localhost:4170
+      - name: Alone, with SQLite
+        run: |
+          docker compose down
+          run() { docker run -d --name alone --read-only --tmpfs /tmp -p 127.0.0.1:4170:4170 -v alone:/data ghcr.io/ubden/ediwebsuite:latest; for i in $(seq 60); do test "$(docker inspect -f '{{.State.Health.Status}}' alone)" = healthy && return; sleep 1; done; return 1; }
+          run
+          node ../scripts/test/smoke.mjs first http://localhost:4170 "$(docker logs alone | sed -n 's/.*first account: //p' | tail -1)"
+          docker stop alone && docker rm alone
+          run
+          node ../scripts/test/smoke.mjs again http://localhost:4170
+      - name: The app in Chrome
+        run: node ../scripts/test/pwa.mjs http://localhost:4170
+      - if: failure()
+        run: docker compose logs --no-color; docker logs alone || true

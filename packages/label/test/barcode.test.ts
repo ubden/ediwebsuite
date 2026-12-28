@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { barcodeProfiles, barcodeRects, dotMm, encodeBarcode, fitBarcode, placeBarcode, type BarcodeProfile, type BarcodeSymbol } from '../src/barcode.ts';
+import { barcodeProfiles, barcodeRects, dotMm, encodeBarcode, fitBarcode, placeBarcode, qrCode, type BarcodeProfile, type BarcodeSymbol } from '../src/barcode.ts';
 import { buildLabel } from '../src/templates/index.ts';
+import { blank, decode } from './helpers/raster.ts';
 import { gtlSample } from './helpers/sample.ts';
 
 const plate = '1JUN987654321123456789';
@@ -21,6 +22,12 @@ describe('encoding', () => {
     expect(encodeBarcode('code128', 'PŞ')).toMatchObject({ code: 'barcode.badCharacter', params: { chars: 'Ş' } });
     expect(encodeBarcode('code128', '')).toMatchObject({ code: 'barcode.encode', severity: 'error' });
   });
+});
+
+it('an address as a QR code can be read again', async () => {
+  const text = 'https://edi.firma.local:4171'; const rows = qrCode(text); const size = (rows.length + 8) * 4; const img = blank(size, size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (rows[Math.floor(y / 4) - 4]?.[Math.floor(x / 4) - 4] === '1') img.data.set([0, 0, 0], (y * size + x) * 4);
+  expect((await decode(img, ['QRCode'])).map((r) => r.text)).toEqual([text]);
 });
 
 describe('fit', () => {

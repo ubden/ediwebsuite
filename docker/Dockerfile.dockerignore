@@ -1,0 +1,16 @@
+# Only what the image is made of
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!LICENSE
+!NOTICE
+!THIRD-PARTY.md
+!scripts/build.mjs
+!docs/terms.md
+!docs/tr/kullanim-kosullari.md
+!docs/de/nutzungsbedingungen.md
+!packages
+packages/*/test
+packages/*/node_modules
+packages/web/dist

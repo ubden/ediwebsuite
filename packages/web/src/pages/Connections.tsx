@@ -6,7 +6,7 @@ import { api, refresh, useAction, useApi, useRole } from '../api.ts';
 import { Certificates } from '../connection/Certificates.tsx';
 import { dateTime, t } from '../i18n.ts';
 import type { ConnectionState, JobItem, ListenerState } from '../types.ts';
-import { Badge, Button, Card, Confirm, Empty, LinkButton, Load, Notice, Page, Tabs, TypePlate } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Confirm, Empty, LinkButton, Load, Notice, Page, Tabs, TypePlate } from '../ui/kit.tsx';
 import { ConnectionBadge, JobState, kindNames } from '../ui/status.tsx';
 
 export function ConnectionsPage() {
@@ -29,7 +29,7 @@ function List({ add }: { add: React.ReactNode }) {
   return <Card flush><Load query={query}>{(list) => list.length === 0 ? (
     <Empty icon={PlugZap} title={t('Henüz bağlantı yok|No connections yet|Noch keine Verbindungen')} action={add}>{t('Dosyaları elle de yükleyip indirebilirsiniz. Bağlantı kurunca alma ve gönderme kendiliğinden olur.|You can also upload and download files by hand. With a connection, receiving and sending happen by themselves.|Dateien können Sie auch von Hand laden. Mit einer Verbindung geschieht Empfang und Versand von selbst.')}</Empty>
   ) : (
-    <table className="table rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Yol|Way|Weg')}</th><th>{t('Ortak|Partner|Partner')}</th><th>{t('Durum|State|Status')}</th><th>{t('Son başarı|Last success|Letzter Erfolg')}</th><th>{t('Sonraki denetim|Next check|Nächste Abfrage')}</th><th className="right">{t('Bekleyen|Waiting|Wartend')}</th></tr></thead>
+    <table ref={cards} className="table cards rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Yol|Way|Weg')}</th><th>{t('Ortak|Partner|Partner')}</th><th>{t('Durum|State|Status')}</th><th>{t('Son başarı|Last success|Letzter Erfolg')}</th><th>{t('Sonraki denetim|Next check|Nächste Abfrage')}</th><th className="right">{t('Bekleyen|Waiting|Wartend')}</th></tr></thead>
       <tbody>{list.map((c) => (
         <tr key={c.id} onClick={() => void go(`/connection/${c.id}`)}><td><a href={`/connection/${c.id}`} onClick={(e) => e.preventDefault()} className="font-semibold">{c.name}</a></td><td><TypePlate>{t(kindNames[c.kind] ?? c.kind)}</TypePlate></td><td>{c.partnerName ?? <span className="text-muted">{t('Hepsi|All|Alle')}</span>}</td>
           <td><ConnectionBadge state={c.state} active={c.active} />{c.active && c.state === 'error' && c.lastError && <div className="mt-0.5 max-w-90 text-[0.93rem] text-muted">{t(c.lastError.text)}</div>}</td><td className="num whitespace-nowrap">{dateTime(c.lastOkAt)}</td>
@@ -42,7 +42,7 @@ export function JobRows({ list }: { list: JobItem[] }) {
   const retry = useAction((id: number) => api.post(`/api/jobs/${id}/retry`), { done: 'Yeniden denenecek.|It will be tried again.|Es wird erneut versucht.', then: () => void refresh('/api/jobs', '/api/connections', '/api/messages') });
   const drop = useAction((id: number) => api.delete(`/api/jobs/${id}`), { done: 'Aktarım iptal edildi.|The transfer was cancelled.|Die Übertragung wurde abgebrochen.', then: () => void refresh('/api/jobs', '/api/connections', '/api/messages') });
   return (
-    <table className="table"><thead><tr><th>{t('Mesaj|Message|Nachricht')}</th><th>{t('Bağlantı|Connection|Verbindung')}</th><th>{t('Durum|State|Status')}</th><th className="right">{t('Deneme|Tries|Versuche')}</th><th>{t('Sıradaki deneme|Next try|Nächster Versuch')}</th><th /></tr></thead>
+    <table ref={cards} className="table cards"><thead><tr><th>{t('Mesaj|Message|Nachricht')}</th><th>{t('Bağlantı|Connection|Verbindung')}</th><th>{t('Durum|State|Status')}</th><th className="right">{t('Deneme|Tries|Versuche')}</th><th>{t('Sıradaki deneme|Next try|Nächster Versuch')}</th><th /></tr></thead>
       <tbody>{list.map((j) => (
         <tr key={j.id}><td>{j.messageId ? <Link to={`/messages/${j.messageId}`} className="font-semibold text-brand-text hover:underline">{j.messageTitle}</Link> : j.kind === 'receipt' ? t('Alındı bildirimi|Receipt|Quittung') : t('Olay bildirimi|Event|Ereignis')}<div className="text-[0.93rem] text-muted">{dateTime(j.createdAt)}</div></td><td><Link to={`/connection/${j.connectionId}`} className="hover:underline">{j.connectionName}</Link></td>
           <td><JobState status={j.status} />{j.lastError && <div className="mt-0.5 max-w-100 text-[0.93rem] text-muted" title={j.lastError.detail}>{t(j.lastError.text)}</div>}</td><td className="num right">{j.attempts}</td><td className="num whitespace-nowrap">{j.status === 'waiting' && dateTime(j.runAt)}</td>

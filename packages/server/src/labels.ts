@@ -108,7 +108,7 @@ function remember(ctx: Ctx, actor: Actor, items: readonly LabelJobItem[], o: Pri
     let again = 0;
     for (const s of serials) {
       again += ctx.db.get<{ printed: number }>('SELECT printed FROM serials WHERE serial = ?', s)?.printed ? 1 : 0;
-      ctx.db.run('INSERT INTO serials (serial, shipment_id, created_at, printed) VALUES (?, ?, ?, 1) ON CONFLICT (serial) DO UPDATE SET printed = printed + 1', s, o.shipmentId, stamp(ctx));
+      ctx.db.run('INSERT INTO serials (serial, shipment_id, created_at, printed) VALUES (?, ?, ?, 1) ON CONFLICT (serial) DO UPDATE SET printed = serials.printed + 1', s, o.shipmentId, stamp(ctx));
     }
     const id = ctx.db.insert('label_jobs', { at: stamp(ctx), user_name: actor.name, template: [...new Set(items.map((i) => i.template))].join(', '), target: o.target === 'printer' ? `printer ${o.printer ?? ''}`.trim() : o.target, labels: items.length, shipment_id: o.shipmentId, reprint: again, data: JSON.stringify({ serials }) });
     audit(ctx, actor, again > 0 ? 'reprint' : 'print', 'label', id, `${items.length}`);

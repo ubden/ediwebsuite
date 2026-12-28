@@ -1,6 +1,6 @@
 /** Setup, sign-in, users, settings, master data. */
 import { z } from 'zod';
-import { closeSession, createToken, hasUsers, listUsers, login, openSession, saveUser } from '../auth.ts';
+import { checkSetupCode, closeSession, createToken, hasUsers, listUsers, login, openSession, saveUser } from '../auth.ts';
 import type { Role } from '../auth.ts';
 import { acceptValues, audit, company, defaultRanges, getSetting, hideSecrets, setSetting, stamp, system } from '../context.ts';
 import type { Ctx } from '../context.ts';
@@ -25,16 +25,23 @@ const from = (c: Call): { ip: string; agent?: string } => ({ ip: c.req.ip, ...(c
 const setCookie = (c: Call, s: { token: string; maxAge: number }): void => {
   c.reply.setCookie(cookieName(c.req), s.token, { path: '/', httpOnly: true, sameSite: 'strict', secure: c.req.protocol === 'https', maxAge: s.maxAge });
 };
-const state = (ctx: Ctx, user: unknown): object => ({ ...(user && (user as { role?: string }).role === 'admin' && newerVersion(ctx) ? { update: newerVersion(ctx) } : {}), setUp: hasUsers(ctx), version, user: user ?? null, lang: getSetting<{ defaultLang: string }>(ctx, 'general').defaultLang, company: user ? company(ctx).name ?? null : null });
+const state = (ctx: Ctx, user: unknown): object => ({ ...(user && (user as { role?: string }).role === 'admin' && newerVersion(ctx) ? { update: newerVersion(ctx) } : {}), setUp: hasUsers(ctx), ...(ctx.server ? { hosted: true } : {}), version, user: user ?? null, lang: getSetting<{ defaultLang: string }>(ctx, 'general').defaultLang, company: user ? company(ctx).name ?? null : null });
 
 export function accountRoutes(r: Router): void {
   r.get('/api/state', 'public', ({ ctx, user }) => state(ctx, user));
   r.get('/api/forms', 'public', () => forms);
+  r.get('/api/devices', 'viewer', ({ ctx }) => ({ urls: ctx.devices?.urls ?? [], certificate: ctx.devices?.root !== undefined }));
+  // A phone loads it before it trusts the address, so before anybody signs in. It is no secret: every connection shows it.
+  r.get('/api/devices/certificate', 'public', ({ ctx, reply }) => {
+    if (!ctx.devices?.root) throw new UserError('not-found', {}, 404);
+    return reply.type('application/x-x509-ca-cert').header('content-disposition', 'inline; filename="webedi.crt"').send(Buffer.from(ctx.devices.root.replace(/-----[^-]+-----|\s/g, ''), 'base64'));
+  });
 
   let settingUp = false;
-  r.post('/api/setup', 'public', z.object({ user: z.object({ login: z.string(), name: z.string(), password: z.string(), lang }), company: values, demo: z.boolean() }), async (c) => {
+  r.post('/api/setup', 'public', z.object({ user: z.object({ login: z.string(), name: z.string(), password: z.string(), lang }), company: values, demo: z.boolean(), setupCode: z.string().max(100).optional() }), async (c) => {
     const { ctx, body } = c;
     if (hasUsers(ctx) || settingUp) throw new UserError('set-up-done', {}, 409);
+    checkSetupCode(ctx, body.setupCode ?? '', c.req.ip);
     settingUp = true;
     try {
       await ctx.secrets.ready;
@@ -111,8 +118,8 @@ export function accountRoutes(r: Router): void {
     const name = params.name!;
     if (body.next < body.first || body.next > body.last) throw new UserError('invalid', {}, 422, { next: { tr: `${body.first} ile ${body.last} arasında olmalı.`, en: `Must be between ${body.first} and ${body.last}.`, de: `Muss zwischen ${body.first} und ${body.last} liegen.` } });
     if (name === 'serial') {
-      const top = ctx.db.get<{ s: string | null }>("SELECT max(CAST(substr(serial, length(?) + 1) AS INTEGER)) AS s FROM serials WHERE substr(serial, 1, length(?)) = ?", body.prefix, body.prefix, body.prefix)?.s;
-      if (top !== null && top !== undefined && body.next <= Number(top)) throw new UserError('invalid', {}, 422, { next: { tr: `${top} numarasına kadar kullanıldı. Etiket numarası tekrar edemez.`, en: `Numbers up to ${top} are used. A label number must not repeat.`, de: `Bis ${top} sind Nummern vergeben. Eine Etikettnummer darf sich nicht wiederholen.` } });
+      const start = body.prefix.length; const top = ctx.db.all<{ serial: string }>('SELECT serial FROM serials WHERE substr(serial, 1, ?) = ?', start, body.prefix).reduce((n, r) => Math.max(n, Number.parseInt(r.serial.slice(start), 10) || 0), 0);
+      if (top > 0 && body.next <= top) throw new UserError('invalid', {}, 422, { next: { tr: `${top} numarasına kadar kullanıldı. Etiket numarası tekrar edemez.`, en: `Numbers up to ${top} are used. A label number must not repeat.`, de: `Bis ${top} sind Nummern vergeben. Eine Etikettnummer darf sich nicht wiederholen.` } });
     }
     ctx.db.run('INSERT INTO ranges (name, prefix, next, first, last, width, reset) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET prefix = excluded.prefix, next = excluded.next, first = excluded.first, last = excluded.last, width = excluded.width, reset = excluded.reset',
       name, body.prefix, body.next, body.first, body.last, body.width, body.reset);

@@ -145,7 +145,7 @@ function position(ctx: Ctx, r: JoinedRow, short: ItemRow | undefined, today: str
 export function openPositions(ctx: Ctx, filter: { partnerId?: number; itemId?: number } = {}): OpenPosition[] {
   const today = localNow(ctx).date;
   const where = [filter.partnerId ? 'i.partner_id = ?' : '', filter.itemId ? 'i.id = ?' : ''].filter(Boolean); const params = [filter.partnerId, filter.itemId].filter((x) => x !== undefined);
-  const rows = ctx.db.all<JoinedRow>(`${joined} WHERE i.current = 1 AND i.scope <> 'sequence' ${where.map((w) => `AND ${w}`).join(' ')} ORDER BY p.name COLLATE NOCASE, i.plant, i.customer_part, i.unloading_point`, ...params);
+  const rows = ctx.db.all<JoinedRow>(`${joined} WHERE i.current = 1 AND i.scope <> 'sequence' ${where.map((w) => `AND ${w}`).join(' ')} ORDER BY lower(p.name), i.plant, i.customer_part, i.unloading_point`, ...params);
   const long = new Set(rows.filter((r) => r.scope === 'long-term').map((r) => `${r.partner_id}|${r.item_key}`));
   const partners = new Map(rowsOf(ctx, 'partners').map((p) => [p.id, p.data]));
   const transit = new Map(rowsOf(ctx, 'plants').map((p) => [`${p.data.partnerId}|${p.data.code}`, p.data.transitHours ?? 0]));

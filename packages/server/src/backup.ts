@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { audit, getSetting, stamp } from './context.ts';
 import type { Actor, Ctx } from './context.ts';
-import { Db } from './db.ts';
+import { SqliteDb } from './db.ts';
 import { Secrets } from './secrets.ts';
 import { tarEnd, tarHeader, tarPadding, unpackTar } from './tar.ts';
 import { UserError } from './texts.ts';
@@ -31,7 +31,7 @@ function* filesBelow(dir: string, prefix: string): Generator<string> {
 export async function createBackup(ctx: Ctx, actor: Actor, password: string): Promise<Readable> {
   await ctx.secrets.ready;
   const copy = join(ctx.dataDir, `backup-${randomBytes(6).toString('hex')}.db`); const now = ctx.now();
-  await sqlite.backup(ctx.db.raw, copy);
+  await ctx.db.snapshot(copy);
   const manifest: Manifest = { app: 'webedi', version, createdAt: stamp(ctx), key: ctx.secrets.exportKey(password) };
   audit(ctx, actor, 'backup', 'settings');
   async function* parts(): AsyncGenerator<Buffer> {
@@ -69,15 +69,14 @@ export async function prepareRestore(ctx: Ctx, actor: Actor, upload: Readable, p
     const manifest = JSON.parse(readFileSync(join(target, manifestName), 'utf8')) as Manifest;
     let key: Buffer;
     try { key = Secrets.openKey(manifest.key, password); } catch { throw new UserError('backup-password', {}, 422); }
-    const known = Number(ctx.db.get<{ user_version: number }>('PRAGMA user_version')!.user_version);
-    let db: Db;
+    let db: SqliteDb;
     try {
       const probe = new sqlite.DatabaseSync(join(target, dbName));
       const ok = (probe.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check === 'ok'; const theirs = Number((probe.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
       probe.close();
       if (!ok) throw new UserError('backup-file', {}, 422);
-      if (theirs > known) throw new UserError('backup-newer', { version: manifest.version }, 422);
-      db = new Db(join(target, dbName));
+      if (theirs > ctx.db.version) throw new UserError('backup-newer', { version: manifest.version }, 422);
+      db = new SqliteDb(join(target, dbName));
     } catch (e) { throw e instanceof UserError ? e : new UserError('backup-file', {}, 422); }
     // What was waiting when the backup was made may have been sent since. A person decides about it.
     db.run("UPDATE jobs SET status = 'held' WHERE status IN ('waiting', 'running')");
@@ -91,13 +90,15 @@ export async function prepareRestore(ctx: Ctx, actor: Actor, upload: Readable, p
   } finally { rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 }
 
+/** Where the start looks for a database that takes the place of the one in PostgreSQL. */
+export const replacement = 'restore.db';
 /** Runs before the database is opened. The old state is moved aside, never deleted. */
-export function applyRestore(dataDir: string, now = new Date()): string | undefined {
+export function applyRestore(dataDir: string, now = new Date(), postgres = false): string | undefined {
   const ready = join(dataDir, incomingDir);
   if (!existsSync(join(ready, dbName))) return undefined;
   const aside = join(dataDir, `before-restore-${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}`); mkdirSync(aside, { recursive: true });
   for (const e of readdirSync(dataDir, { withFileTypes: true })) if (!(e.isDirectory() && skipped(e.name))) renameSync(join(dataDir, e.name), join(aside, e.name));
-  for (const name of readdirSync(ready)) if (name !== manifestName) renameSync(join(ready, name), join(dataDir, name));
+  for (const name of readdirSync(ready)) if (name !== manifestName) renameSync(join(ready, name), join(dataDir, postgres && name === dbName ? replacement : name));
   rmSync(ready, { recursive: true, force: true });
   return aside;
 }
@@ -112,7 +113,7 @@ export async function nightly(ctx: Ctx): Promise<void> {
   const dir = join(ctx.dataDir, 'backups'); const today = join(dir, `webedi-${now.slice(0, 10)}.db`);
   if (existsSync(today)) return;
   mkdirSync(dir, { recursive: true });
-  await sqlite.backup(ctx.db.raw, `${today}.part`); renameSync(`${today}.part`, today);
+  await ctx.db.snapshot(`${today}.part`); renameSync(`${today}.part`, today);
   for (const old of readdirSync(dir).filter((f) => /^webedi-\d{4}-\d\d-\d\d\.db$/.test(f)).sort().slice(0, -keepCopies)) rmSync(join(dir, old));
   ctx.db.run('DELETE FROM connection_log WHERE at < ?', before(90));
   ctx.db.run("DELETE FROM jobs WHERE status = 'done' AND done_at < ?", before(90));

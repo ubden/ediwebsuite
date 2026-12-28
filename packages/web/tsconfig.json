@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx", "lib": ["ES2024", "DOM", "DOM.Iterable"], "types": ["node", "vite/client"] },
-  "include": ["src", "test"]
+  "include": ["src", "test", "pwa.ts", "vite.config.ts"]
 }

@@ -6,7 +6,7 @@ import { FileInput, FileSearch, FileWarning } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { api, useAction, useRole } from '../api.ts';
-import { readFiles, takeFiles } from '../files.ts';
+import { readFiles, sharedFiles, takeFiles } from '../files.ts';
 import type { OpenFile } from '../files.ts';
 import { size, t } from '../i18n.ts';
 import { BusinessView } from '../ui/Business.tsx';
@@ -22,6 +22,7 @@ export function ReadPage() {
   const stamp = (place.state as { at?: number } | null)?.at;
   const take = (list: File[]): void => { if (list.length > 0) void readFiles(list).then((f) => { setFiles(f); setAt(0); }, () => toast(t('Dosya okunamadı.|The file could not be read.|Die Datei konnte nicht gelesen werden.'), 'error')); };
   useEffect(() => { take(takeFiles()); }, [stamp]);
+  useEffect(() => { if (place.search === '?shared') void sharedFiles().then((f) => { take(f); void go('/read', { replace: true }); }); }, [place.search]);
   const results = useMemo(() => files.map((f): ReadResult | undefined => { try { return readMessage(f.bytes); } catch (e) { console.error(e); return undefined; } }), [files]);
   const store = useAction((list: OpenFile[]) => api.upload<{ id: number; duplicate: boolean; fileName: string }[]>('/api/messages', list.map((f) => f.file)), {
     then: (r) => {

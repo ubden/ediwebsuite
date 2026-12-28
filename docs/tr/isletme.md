@@ -9,6 +9,7 @@
 | `.update` | Son güncellemeden önceki sürüm. Yenisi çalışıyorsa silinebilir |
 
 `WEBEDI_PORT` kapıyı değiştirir. `start.bat --no-browser` tarayıcıyı açmadan başlatır, `--prepare` yalnız kurar.
+`WEBEDI_DATABASE` dosya yerine PostgreSQL kullandırır, bakınız [Docker ve PostgreSQL](docker.md#docker-olmadan-postgresql).
 
 ## Ofis ağı
 
@@ -16,6 +17,7 @@
 
 - Sertifika bu bilgisayarda üretildiği için tarayıcı bir kez uyarır. Bunu istemiyorsanız *Bağlantılar > Sertifikalar* altında
   firmanızın sertifikasını içe aktarın ve *Ayarlar > Ağ* bölümünde sunucu sertifikası olarak seçin.
+- Telefonlar sertifikayı tanıyıp programı uygulama olarak kurabilir, bakınız [Telefon ve tablet](telefon.md).
 - Yalnız özel ağ adresleri (10.x, 172.16-31.x, 192.168.x) girebilir. Bilgisayarın internete açık bir adresi olsa bile internetten
   gelen bağlantı koparılır. VPN gibi başka ağları "Ayrıntılı ayarlar" altına ekleyin.
 - Herkese ayrı kullanıcı verin. İzleyici yalnız bakar, kullanıcı günlük işi yapar, yönetici ayarları değiştirir.

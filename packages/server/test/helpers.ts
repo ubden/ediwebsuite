@@ -4,11 +4,15 @@ import { join } from 'node:path';
 import { startApp } from '../src/app.ts';
 import type { App, AppOptions } from '../src/app.ts';
 import type { Log } from '../src/context.ts';
+import { databaseFor, dropDatabase } from './database.ts';
 
 /** Errors of the server are part of the test result. */
 export const collected: string[] = [];
 const log: Log = { info: () => undefined, warn: () => undefined, error: (o, m) => { collected.push(`${m ?? ''} ${o instanceof Error ? o.stack : JSON.stringify(o)}`); } };
 export const temporary = (): string => mkdtempSync(join(tmpdir(), 'webedi-test-'));
+/** The real start, on the database that is being tested. */
+export const open = async (options: AppOptions): Promise<App> => startApp({ ...(await databaseFor(options.dataDir)), ...options });
+export const discard = async (dir: string): Promise<void> => { await dropDatabase(dir); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); };
 
 export interface Client { get<T = any>(url: string, status?: number): Promise<T>; send<T = any>(method: string, url: string, body?: unknown, status?: number): Promise<T>; upload<T = any>(files: { name: string; bytes: Uint8Array }[]): Promise<T>; raw(url: string, init?: RequestInit): Promise<Response>; cookie: string }
 export function client(app: App): Client {
@@ -36,8 +40,8 @@ export interface World { app: App; dir: string; admin: Client; stop(): Promise<v
 export const password = 'only-for-this-test';
 export async function world(options: Partial<AppOptions> & { demo?: boolean } = {}): Promise<World> {
   const { demo, ...rest } = options; const dir = temporary();
-  const app = await startApp({ dataDir: dir, port: 0, dpapi: false, log, ...rest });
+  const app = await open({ dataDir: dir, port: 0, dpapi: false, log, ...rest });
   const admin = client(app);
   await admin.send('POST', '/api/setup', { user: { login: 'admin', name: 'Test Admin', password, lang: 'en' }, company: { name: 'Test Metal', city: 'Bursa', country: 'TR', duns: '123456789', ediId: 'TESTSUP' }, demo: demo ?? false });
-  return { app, dir, admin, stop: async () => { await app.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } };
+  return { app, dir, admin, stop: async () => { await app.close(); await discard(dir); } };
 }

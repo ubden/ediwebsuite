@@ -9,6 +9,7 @@
 | `.update` | The version before the last update. Can be deleted when the new one works |
 
 `WEBEDI_PORT` changes the port. `start.bat --no-browser` starts without opening the browser, `--prepare` only installs.
+`WEBEDI_DATABASE` uses PostgreSQL instead of the file, see [Docker and PostgreSQL](docker.md#postgresql-without-docker).
 
 ## Office network
 
@@ -16,6 +17,7 @@
 
 - The browser warns once, because the certificate was made on this computer. To avoid that, import a certificate of your
   company under *Connections > Certificates* and choose it as server certificate under *Settings > Network*.
+- Phones can get to know the certificate and then install the program as an app, see [Phone and tablet](phone.md).
 - Only private addresses (10.x, 172.16-31.x, 192.168.x) may come in. Connections from the internet are cut off, even when the
   computer has a public address. Add further networks, for example a VPN, under "More settings".
 - Give every person an own user. Viewers can only look, operators do the daily work, administrators change settings.

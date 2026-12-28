@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router';
 import { api, useAction, useApi, useRole } from '../api.ts';
 import { collator, date, num, signed, t } from '../i18n.ts';
 import type { OpenPosition } from '../types.ts';
-import { Badge, Button, Card, Choice, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Choice, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
 import { unitName } from '../ui/status.tsx';
 import { toast } from '../ui/toast.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
@@ -46,7 +46,7 @@ export function CallOffsPage() {
           const f = g[0]!;
           return (
             <Card key={`${f.partnerId}|${f.plant}|${f.unloadingPoint}`} flush title={<>{f.partnerName} <span className="code ml-1 font-normal text-muted">{[f.plant && `${t('Tesis|Plant|Werk')} ${f.plant}`, f.unloadingPoint].filter(Boolean).join(' · ')}</span></>} actions={operator && <Button small onClick={() => fill(g)}>{t('Açık miktarları yaz|Fill in open quantities|Offene Mengen eintragen')}</Button>}>
-              <table className="table min-w-250 table-fixed">
+              <table ref={cards} className="table cards min-w-250 table-fixed">
                 <thead><tr><th className="w-[24%]">{t('Parça|Part|Teil')}</th><th className="right">{t('Müşteri aldı|Received|Eingegangen')}</th><th className="right">{t('Biz gönderdik|Shipped|Versendet')}</th><th className="right">{t('Yolda|In transit|Unterwegs')}</th><th className="right">{t('Şimdi yüklenecek|Due now|Jetzt fällig')}</th><th className="right">{t('Sonraki|Next|Nächster')}</th><th className="right">{t('Değişim|Change|Änderung')}</th>{operator && <th className="right w-36">{t('Yükle|Load|Laden')}</th>}</tr></thead>
                 <tbody>{g.map((p) => (
                   <tr key={p.itemId} className={clsx(amount(p.itemId) > 0 && 'bg-brand-soft/50')}>
@@ -56,7 +56,7 @@ export function CallOffsPage() {
                     <td className="num right">{p.dueNow > 0 ? <strong className={p.rows.some((r) => r.open > 0 && r.demand.type !== 'rest' && (r.zone === 'overdue' || (r.shipBy !== undefined && r.shipBy < today))) ? 'text-err' : 'text-hot'}>{num(p.dueNow)}</strong> : <span className="text-muted">0</span>} <span className="text-[0.88rem] text-muted">{unitName(p.unit)}</span></td>
                     <td className="num right whitespace-nowrap">{p.nextQuantity ? <>{num(p.nextQuantity)}<span className="block text-[0.9rem] text-muted">{p.nextDate ? date(p.nextDate, { weekday: true }) : t('tarih yok|no date|ohne Datum')}</span></> : '–'}</td>
                     <td className="num right">{p.status === 'new' ? <Badge tone="brand">{t('Yeni|New|Neu')}</Badge> : p.delta ? <span className={p.delta > 0 ? 'text-ok' : 'text-warn'}>{signed(p.delta)}</span> : <span className="text-muted">0</span>}</td>
-                    {operator && <td className="right"><input className="input num max-w-30 text-right" inputMode="decimal" aria-label={`${t('Yüklenecek miktar|Quantity to load|Zu ladende Menge')} ${p.customerPart}`} placeholder={openUntil(p, until) > 0 ? String(openUntil(p, until)) : '0'} value={amounts[p.itemId] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [p.itemId]: e.target.value.replace(/[^\d.,]/g, '') }))} />{!p.canPack && amount(p.itemId) > 0 && <span className="mt-1 block text-[0.88rem] text-warn">{t('Kutu ayarı eksik|Box data is missing|Behälterdaten fehlen')}</span>}</td>}
+                    {operator && <td className="num right"><input className="input num max-w-30 text-right" inputMode="decimal" aria-label={`${t('Yüklenecek miktar|Quantity to load|Zu ladende Menge')} ${p.customerPart}`} placeholder={openUntil(p, until) > 0 ? String(openUntil(p, until)) : '0'} value={amounts[p.itemId] ?? ''} onChange={(e) => setAmounts((a) => ({ ...a, [p.itemId]: e.target.value.replace(/[^\d.,]/g, '') }))} />{!p.canPack && amount(p.itemId) > 0 && <span className="mt-1 block text-[0.88rem] text-warn">{t('Kutu ayarı eksik|Box data is missing|Behälterdaten fehlen')}</span>}</td>}
                   </tr>
                 ))}</tbody>
               </table>

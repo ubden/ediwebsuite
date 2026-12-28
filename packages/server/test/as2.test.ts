@@ -6,6 +6,7 @@ import { saveRow } from '../src/master.ts';
 import { overdueReceipts } from '../src/messages.ts';
 import { checkLate } from '../src/transport/as2-oftp2-common.ts';
 import { collected } from './helpers.ts';
+import { patch } from './database.ts';
 import { callOff, freePorts, fresh, line, newIdentity, site, until } from './links.ts';
 import type { Site } from './links.ts';
 
@@ -91,7 +92,7 @@ describe('a receipt that comes later', () => {
     } finally { clock = 0; }
     // The user sends it again: the partner recognises it and answers once more, now to the right address.
     const [before] = a.transfers().filter((t) => t.message_id === m.id); const l = await line(ports[0]!);
-    b.ctx.db.run("UPDATE jobs SET data = replace(data, ?, ?) WHERE kind = 'receipt' AND connection_id = ?", new URL(JSON.parse(b.ctx.db.get<{ data: string }>("SELECT data FROM jobs WHERE kind = 'receipt' AND connection_id = ?", p.b)!.data).mdn.url).host, `127.0.0.1:${l.port}`, p.b);
+    for (const j of b.jobs(p.b)) patch(b.ctx, 'jobs', { id: j.id }, JSON.parse(JSON.stringify(j.data).replaceAll(new URL(j.data.mdn.url).host, `127.0.0.1:${l.port}`)));
     await b.again(); await until(() => a.message(m.id).status === 'delivered', () => [a.log(p.a), b.jobs(p.b)]);
     expect(a.transfers().filter((t) => t.message_id === m.id)).toMatchObject([{ key: before!.key }]);
     await l.close();

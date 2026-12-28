@@ -40,7 +40,7 @@ export function rasterLabel(doc: LabelDoc, dpi: number): Image {
   return img;
 }
 
-export async function decode(img: Image, formats: ('Code39' | 'Code128' | 'DataMatrix')[] = ['Code39', 'Code128', 'DataMatrix']): Promise<ReadResult[]> {
+export async function decode(img: Image, formats: ('Code39' | 'Code128' | 'DataMatrix' | 'QRCode')[] = ['Code39', 'Code128', 'DataMatrix']): Promise<ReadResult[]> {
   const found = await readBarcodes(img as Parameters<typeof readBarcodes>[0], { formats, textMode: 'Plain', tryHarder: true, tryRotate: false, tryInvert: false, maxNumberOfSymbols: 20 });
   return found.filter((r) => r.isValid);
 }

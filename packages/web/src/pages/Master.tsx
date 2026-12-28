@@ -8,7 +8,7 @@ import { RecordDialog } from '../forms/Record.tsx';
 import { collator, money, num, t } from '../i18n.ts';
 import { ImportDialog } from '../master/Import.tsx';
 import type { CallOffDetail, ImportResult, Packaging, Part, Partner, Plant, Stored } from '../types.ts';
-import { Badge, Button, Card, Empty, Load, Page, SearchBox, Tabs } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Empty, Load, Page, SearchBox, Tabs } from '../ui/kit.tsx';
 import type { Icon } from '../ui/kit.tsx';
 import { unitName } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
@@ -61,7 +61,7 @@ function List({ name }: { name: Name }) {
         if (list.length === 0) return <Empty icon={n.icon} title={all.length === 0 ? t(n.empty) : t('Uyan kayıt yok|No record matches|Kein passender Datensatz')} {...(all.length === 0 && name === 'packagings' && operator ? { action: <Button busy={common.isPending} onClick={() => common.mutate()}>{t('Yaygın kutu ve paletleri ekle|Add common boxes and pallets|Gängige Behälter und Paletten anlegen')}</Button> } : {})}>{all.length === 0 && t(n.hint)}</Empty>;
         const line = (r: Stored<object>, cells: React.ReactNode): React.ReactNode => <tr key={r.id} tabIndex={0} onClick={() => set({ open: String(r.id) })} onKeyDown={(e) => { if (e.key === 'Enter') set({ open: String(r.id) }); }}>{cells}</tr>;
         return (
-          <table className="table rows-link">
+          <table ref={cards} className="table cards rows-link">
             {name === 'parts' && <><thead><tr><th>{t('Müşteri parçası|Customer part|Kundenteil')}</th><th>{t('Tanım|Description|Bezeichnung')}</th><th>{t('Bizim numara|Our number|Unsere Nummer')}</th><th>{t('Müşteri|Customer|Kunde')}</th><th>{t('Kutu|Box|Behälter')}</th><th className="right">{t('Kutu içi|Per box|Je Behälter')}</th><th>{t('Palet|Pallet|Palette')}</th><th className="right">{t('Fiyat|Price|Preis')}</th></tr></thead>
               <tbody>{(list as Stored<Part>[]).map((r) => line(r, <><td className="code font-semibold whitespace-pre">{r.data.customerPart}</td><td>{r.data.description}</td><td className="code">{r.data.supplierPart}</td><td>{partnerName(r.data.partnerId)}{r.data.plant && <span className="ml-1.5 text-muted">{r.data.plant}</span>}</td>
                 <td className="code">{packName(r.data.boxId)}</td><td className="num right">{r.data.perBox ? `${num(r.data.perBox)} ${unitName(r.data.unit ?? 'PCE')}` : <Badge tone="warn">{t('eksik|missing|fehlt')}</Badge>}</td><td className="code">{packName(r.data.palletId)}{r.data.boxesPerPallet ? ` × ${r.data.boxesPerPallet}` : ''}</td>

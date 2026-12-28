@@ -51,6 +51,29 @@ The program asks GitHub once a day whether there is a new version and shows it i
 The daily check can be switched off under *Settings > General*. A folder made with git is updated with `git pull`.
 More in [Operation](docs/operation.md#update).
 
+## On the phone
+
+Put WebEDI on the home screen of a phone or tablet: read labels with the camera, look at call-offs and messages, share a file from an e-mail (Android).
+Switch the office network on, then user menu > *Install as an app* shows a QR code and every step. More in [Phone and tablet](docs/phone.md).
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/en/phone-today.webp" alt="The page Today on a phone"></td>
+<td width="33%"><img src="docs/images/en/phone-messages.webp" alt="Messages as cards on a phone"></td>
+<td width="33%"><img src="docs/images/en/phone-scan.webp" alt="Reading labels with the camera of a phone"></td>
+</tr>
+</table>
+
+## On a server, if you like
+
+Nobody needs this for the installation above. If you have a server, the same program also runs there with **Docker and PostgreSQL**, with HTTPS for a name of
+your own. A backup moves your data from one to the other. All steps are in [Docker and PostgreSQL](docs/docker.md).
+
+```sh
+cd docker && cp .env.example .env    # write a password into it
+docker compose up -d
+```
+
 ## What it does
 
 ### Explains every file
@@ -122,6 +145,7 @@ flowchart TB
 - **Not tested with a real customer connection, a real label printer or a hand scanner.** Barcodes were read back from pictures.
   AS2 and OFTP2 were tested on one computer against the free mendelson programs, see [connections](docs/connections.md).
 - **Tried by hand on Windows only.** Linux and macOS use the same code. Please open an issue if something is wrong there.
+- **The phone app was tested automatically with Chrome,** not yet on real iPhones and Android phones. The Docker image is tested on GitHub with every change.
 - **Label grids** come from the Odette documents LL08 v2.3 and OTL v1.4, not from VDA 4994 v2.0. No official small box
   grid of VDA 4902 was found. The layout of the transport document (VDA 4939) is our own.
 - **No public connection data** was found for BMW logistics, Mercedes-Benz, the former PSA, TOFAŞ, Oyak Renault and Ford
@@ -135,6 +159,8 @@ More limits are listed in the [label](packages/label/README.md) and [protocol](p
 
 - [Connections](docs/connections.md): OFTP2, AS2 and the others, ports, certificates
 - [Operation](docs/operation.md): office network, automatic start, backup, update, moving to another computer
+- [Phone and tablet](docs/phone.md): app on the home screen, certificate
+- [Docker and PostgreSQL](docs/docker.md): on a server, optional
 - [REST API and webhooks](docs/api.md)
 - [Changes](CHANGELOG.md), [contributing](CONTRIBUTING.md), [research notes with sources](docs/research/)
 

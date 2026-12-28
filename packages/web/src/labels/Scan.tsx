@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import type { L10n } from '@webedi/core';
 import { useApi } from '../api.ts';
 import { date, dateTime, num, t } from '../i18n.ts';
+import { isHandheld } from '../pwa.ts';
 import { Badge, Button, Card, Empty, Notice } from '../ui/kit.tsx';
 import { packNames, unitName } from '../ui/status.tsx';
 import { LabelIssues } from './LabelPreview.tsx';
@@ -85,16 +86,16 @@ export function Scan() {
   return (
     <div className="grid gap-5 lg:grid-cols-[22rem_1fr]">
       <div className="flex flex-col gap-4">
-        <Card title={t('El terminali ya da metin|Hand scanner or text|Handscanner oder Text')}><input ref={field} autoFocus className="input code" value={visible(typed)} onChange={(e) => setTyped(e.target.value.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x2400)))} onKeyDown={keys} aria-label={t('Okutulan metin|Scanned text|Gescannter Text')} placeholder={t('Buraya okutun|Scan here|Hier scannen')} /><p className="mt-2 text-muted">{t('USB okuyucu klavye gibi yazar. Sonunda Enter göndermeli.|A USB scanner types like a keyboard. It should send Enter at the end.|Ein USB-Scanner schreibt wie eine Tastatur. Er sollte am Ende Enter senden.')}</p></Card>
-        <Card title={t('Resim ya da kamera|Picture or camera|Bild oder Kamera')}>
+        <Card title={t('El terminali ya da metin|Hand scanner or text|Handscanner oder Text')}><input ref={field} autoFocus={!isHandheld} className="input code" value={visible(typed)} onChange={(e) => setTyped(e.target.value.replace(/[\u2400-\u241f]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x2400)))} onKeyDown={keys} aria-label={t('Okutulan metin|Scanned text|Gescannter Text')} placeholder={t('Buraya okutun|Scan here|Hier scannen')} /><p className="mt-2 text-muted">{t('USB okuyucu klavye gibi yazar. Sonunda Enter göndermeli.|A USB scanner types like a keyboard. It should send Enter at the end.|Ein USB-Scanner schreibt wie eine Tastatur. Er sollte am Ende Enter senden.')}</p></Card>
+        <Card className="pointer-coarse:order-first" title={t('Resim ya da kamera|Picture or camera|Bild oder Kamera')}><div className="flex flex-col gap-3">
           <label className={clsx('flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-7 text-center', over ? 'border-brand-text bg-sunken' : 'border-line-strong hover:bg-sunken')} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void pictures([...e.dataTransfer.files]); }}>
             <ImageUp className="size-6 text-brand-text" /><span className="font-medium">{busy ? t('Okunuyor…|Reading…|Wird gelesen …') : t('Etiket resmini bırakın ya da seçin|Drop or choose a picture of a label|Etikettbild ablegen oder auswählen')}</span>
             <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { void pictures([...(e.target.files ?? [])]); e.target.value = ''; }} />
           </label>
-          <div className="mt-3"><Button icon={camera ? CameraOff : Camera} onClick={() => { setNote(undefined); setCamera(!camera); }}>{camera ? t('Kamerayı kapat|Stop camera|Kamera beenden') : t('Kamerayı aç|Open camera|Kamera öffnen')}</Button></div>
-          {camera && <video ref={video} muted playsInline className="mt-3 w-full rounded-lg bg-black" />}{note && <div className="mt-3"><Notice tone="warn">{note}</Notice></div>}
-          <p className="mt-3 text-muted">{t('Resimler bu bilgisayardan çıkmaz.|Pictures never leave this computer.|Bilder verlassen diesen Computer nicht.')}</p>
-        </Card>
+          <div className="pointer-coarse:order-first"><Button className="pointer-coarse:w-full" look={isHandheld && !camera ? 'primary' : 'secondary'} icon={camera ? CameraOff : Camera} onClick={() => { setNote(undefined); setCamera(!camera); }}>{camera ? t('Kamerayı kapat|Stop camera|Kamera beenden') : t('Kamerayı aç|Open camera|Kamera öffnen')}</Button></div>
+          {camera && <video ref={video} muted playsInline className="w-full rounded-lg bg-black pointer-coarse:order-first" />}{note && <Notice tone="warn">{note}</Notice>}
+          <p className="text-muted">{t('Resimler bu cihazdan çıkmaz.|Pictures never leave this device.|Bilder verlassen dieses Gerät nicht.')}</p>
+        </div></Card>
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {list.length === 0 ? <Card><Empty title={t('Henüz okutulan kod yok|Nothing scanned yet|Noch nichts gescannt')}>{t('GTL, VDA 4902 ve OTL etiketlerindeki kodlar alan alan açıklanır.|The codes on GTL, VDA 4902 and OTL labels are explained field by field.|Die Codes auf GTL-, VDA-4902- und OTL-Etiketten werden Feld für Feld erklärt.')}</Empty></Card>

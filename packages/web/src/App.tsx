@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import type { ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useAppState } from './api.ts';
 import { getLang, setLang } from './i18n.ts';
 import { Login } from './pages/Login.tsx';
+import { isAway, Offline } from './pages/Offline.tsx';
 import { Setup } from './pages/Setup.tsx';
 import { Shell } from './Shell.tsx';
 import { Load, Spinner } from './ui/kit.tsx';
@@ -34,9 +35,11 @@ export function App() {
   const state = useAppState(); const user = state.data?.user;
   // The language of the account wins once after signing in.
   useEffect(() => { if (user && sessionStorage.getItem('lang-of') !== user.login) { sessionStorage.setItem('lang-of', user.login); if (user.lang !== getLang()) setLang(user.lang); } }, [user]);
+  const { refetch } = state; const again = useCallback(() => { void refetch(); }, [refetch]);
+  if (!state.data && isAway(state.error)) return <Offline error={state.error} busy={state.isFetching} retry={again} />;
   return (
     <Load query={state}>{(s) => {
-      if (!s.setUp) return <Setup />;
+      if (!s.setUp) return <Setup hosted={s.hosted === true} />;
       if (!s.user) return <Login company={s.company} />;
       return (
         <BrowserRouter basename={import.meta.env.BASE_URL}>

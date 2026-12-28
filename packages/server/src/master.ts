@@ -39,7 +39,7 @@ export function formFor(table: MasterTable, data: FormValues): Form {
   return f;
 }
 
-const order: Record<MasterTable, string> = { partners: 'name COLLATE NOCASE', plants: 'partner_id, code', packagings: 'code', parts: 'partner_id, customer_part', connections: 'name COLLATE NOCASE' };
+const order: Record<MasterTable, string> = { partners: 'lower(name)', plants: 'partner_id, code', packagings: 'code NULLS FIRST', parts: 'partner_id, customer_part', connections: 'lower(name)' };
 type RawRow = { id: number; data: string; created_at: string; updated_at: string };
 const parse = <T>(r: RawRow): Stored<T> => ({ ...r, data: JSON.parse(r.data) as T });
 
@@ -77,8 +77,8 @@ export function saveRow<T extends MasterTable>(ctx: Ctx, actor: Actor, table: T,
   if (table === 'partners' && typeof preset === 'string') values.preset = preset;
   const row = { data: JSON.stringify(values), updated_at: stamp(ctx) };
   try {
-    if (id === undefined) id = ctx.db.insert(table, { ...row, created_at: row.updated_at });
-    else ctx.db.update(table, id, row);
+    // As a step of its own: a refused row must not end the transaction around it.
+    id = ctx.db.tx(() => { if (id === undefined) return ctx.db.insert(table, { ...row, created_at: row.updated_at }); ctx.db.update(table, id, row); return id; });
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw new UserError('exists', {}, 409, field(keyField[table], taken));
     throw e;

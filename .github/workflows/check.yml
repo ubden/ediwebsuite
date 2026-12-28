@@ -27,3 +27,28 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  # The same tests of the server, on PostgreSQL instead of SQLite: the oldest version the documents name, and the one in docker/compose.yaml.
+  postgres:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [15, 18]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      db:
+        image: postgres:${{ matrix.version }}-alpine
+        env:
+          POSTGRES_PASSWORD: only-for-this-test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx vitest run packages/server
+        env:
+          WEBEDI_TEST_DATABASE: postgres://postgres:only-for-this-test@localhost:5432/postgres

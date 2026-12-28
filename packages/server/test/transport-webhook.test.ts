@@ -12,6 +12,7 @@ import { system } from '../src/context.ts';
 import { receiveFile } from '../src/messages.ts';
 import { queueWebhooks } from '../src/queue.ts';
 import { collected, world } from './helpers.ts';
+import { patch } from './database.ts';
 import type { World } from './helpers.ts';
 import { hands, identity, listen, sample } from './transport-servers.ts';
 import type { Tls } from './transport-servers.ts';
@@ -33,7 +34,7 @@ const job = (connection: number, i = 0) => w.app.ctx.db.all<{ id: number; status
 const receive = async (bytes = fresh()): Promise<number> => { const r = receiveFile(w.app.ctx, system, { bytes, fileName: 'Abruf ü.edi', source: 'upload' }); await w.app.idle(); return r.id; };
 
 /** Events of later tests are not for this one any more. */
-const off = (id: number): void => { w.app.ctx.db.run("UPDATE connections SET data = json_set(data, '$.active', json('false')) WHERE id = ?", id); };
+const off = (id: number): void => { patch(w.app.ctx, 'connections', { id }, { active: false }); };
 
 beforeAll(async () => { w = await world({ demo: true }); h = hands(w); good = await identity(); await w.app.idle(); }, 60_000);
 afterAll(async () => { await w.stop(); for (const s of stops) await s(); });
@@ -111,11 +112,11 @@ describe('the test of a connection', () => {
   it('trusts a self-signed certificate only when it was chosen', async () => {
     const x = await web(good); const c = await connect(x, { url: `https://127.0.0.1:${x.port}/`, auth: 'bearer', password: secret });
     expect((await h.test(c)).map((y) => [y.step, y.code])).toEqual([['tcp', 'reachable'], ['tls', 'net.certificate']]); await receive(); expect(job(c)).toMatchObject({ status: 'failed', code: 'net.certificate' }); expect(x.calls).toEqual([]);
-    w.app.ctx.db.run("UPDATE connections SET data = json_set(data, '$.serverCertificateId', ?) WHERE id = ?", await h.certificate(good.der), c);
+    patch(w.app.ctx, 'connections', { id: c }, { serverCertificateId: await h.certificate(good.der) });
     expect((await h.test(c)).map((y) => [y.step, y.code])).toEqual([['tcp', 'reachable'], ['tls', 'tls-ok'], ['answer', 'event-accepted']]);
   });
   it('trusts an authority that was chosen, and only for servers it has certified', async () => {
-    const key = LEAF_KEY.export({ type: 'pkcs8', format: 'pem' }).toString(); const choose = async (der: Uint8Array, id: number) => w.app.ctx.db.run("UPDATE connections SET data = json_set(data, '$.serverCertificateId', ?) WHERE id = ?", await h.certificate(der), id);
+    const key = LEAF_KEY.export({ type: 'pkcs8', format: 'pem' }).toString(); const choose = async (der: Uint8Array, id: number) => patch(w.app.ctx, 'connections', { id }, { serverCertificateId: await h.certificate(der) });
     const chained = await web({ ...good, key, cert: toPem(LEAF) + toPem(ISSUING_CA) }); const c = await connect(chained, { url: `https://localhost:${chained.port}/`, auth: 'none' });
     const tls = async (id: number) => (await h.test(id)).find((y) => y.step === 'tls')!.code;
     expect(await tls(c)).toBe('net.certificate'); await choose(ROOT_CA, c); expect(await tls(c)).toBe('tls-ok'); await choose(ISSUING_CA, c); expect(await tls(c)).toBe('tls-ok'); await choose(good.der, c); expect(await tls(c)).toBe('net.certificate');

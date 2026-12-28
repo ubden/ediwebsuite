@@ -1,4 +1,5 @@
 /** Command line entry: `node packages/server/src/main.ts`. */
+import { randomInt } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startApp } from './app.ts';
@@ -9,15 +10,20 @@ import { trustCompleteChains } from './trust.ts';
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const dataDir = resolve(process.env.WEBEDI_DATA ?? `${root}data`);
 const log = fileLog(dataDir);
+const database = process.env.WEBEDI_DATABASE ? { database: process.env.WEBEDI_DATABASE } : {};
 const port = process.env.WEBEDI_PORT ? { port: Number(process.env.WEBEDI_PORT) } : {};
+/** In a container the program has to listen on its network. Who reaches it is decided outside: by the published ports. */
+const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const newCode = (): string => Array.from({ length: 8 }, () => letters[randomInt(letters.length)]).join('').replace(/^..../, '$&-');
+const addressesOf = (text: string): URL[] => text.split(/[\s,]+/).filter(Boolean).map((x) => { const u = URL.parse(x); if (!u || !/^https?:$/.test(u.protocol)) { log.error(`WEBEDI_URL: "${x}" is not an address such as https://edi.example.com`); process.exit(2); } return u; });
+const server = process.env.WEBEDI_HOST ? { server: { host: process.env.WEBEDI_HOST, addresses: addressesOf(process.env.WEBEDI_URL ?? ''), setupCode: process.env.WEBEDI_SETUP_CODE || newCode() } } : {};
 let app: App | undefined; let closing = false;
 /** Only `scripts/start.mjs` can put a new version in place. It does so when the server ends with this code. */
 const launcher = process.env.WEBEDI_LAUNCHER === '1' && process.send !== undefined;
-const updates = { root, ...(launcher ? { apply: () => { stop(10); } } : {}), ...(process.env.WEBEDI_UPDATE_API ? { api: process.env.WEBEDI_UPDATE_API } : {}) };
+const updates = { root, ...(process.env.WEBEDI_CONTAINER === '1' ? { container: true } : {}), ...(launcher ? { apply: () => { stop(10); } } : {}), ...(process.env.WEBEDI_UPDATE_API ? { api: process.env.WEBEDI_UPDATE_API } : {}) };
 
 const start = async (): Promise<void> => {
-  app = await startApp({ dataDir, log, ...port, restart: () => { void again(); }, updates });
-  log.info(`WebEDI Suite: ${app.url}${app.lanUrls.length > 0 ? `, office network: ${app.lanUrls.join(', ')}` : ''}`);
+  app = await startApp({ dataDir, log, ...server, ...database, ...port, restart: () => { void again(); }, updates });
+  log.info(`WebEDI Suite: ${server.server?.addresses.map((u) => u.origin).join(', ') || app.url}${app.lanUrls.length > 0 ? `, office network: ${app.lanUrls.join(', ')}` : ''}`);
   process.send?.({ url: app.url });
 };
 /** Asked for by an administrator: after a restore or a change of the network settings. */

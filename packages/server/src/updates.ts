@@ -2,7 +2,6 @@
 import { createHash } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import * as sqlite from 'node:sqlite';
 import type { L10n } from '@webedi/core';
 import { audit, getSetting, setSetting, stamp } from './context.ts';
 import type { Actor, Ctx } from './context.ts';
@@ -15,6 +14,8 @@ export interface UpdateOptions {
   root: string;
   /** Ends the server so that the start script can put the update in place. Missing when nothing started it that can do so. */
   apply?: () => void;
+  /** The program came as an image, which cannot change itself. */
+  container?: boolean;
   /** Another address than GitHub, for a company without access to the internet. */
   api?: string;
   /** For tests. */
@@ -26,7 +27,7 @@ interface Seen { checkedAt?: string; latest?: Release; error?: string }
 export interface UpdateState {
   version: string; repository: string; automatic: boolean; checkedAt?: string; latest?: Release; newer: boolean; error?: string;
   /** Why the button is missing: this copy is managed with git, or nothing is there to restart the program. */
-  by: 'button' | 'git' | 'hand'; running?: { step: Step; percent?: number }; failed?: L10n; last?: { ok: boolean; from: string; to: string; at: string; reason?: string };
+  by: 'button' | 'git' | 'docker' | 'hand'; running?: { step: Step; percent?: number }; failed?: L10n; last?: { ok: boolean; from: string; to: string; at: string; reason?: string };
 }
 
 const standardApi = 'https://api.github.com'; const maxArchive = 200 * 1024 ** 2; const maxUnpacked = 1024 ** 3;
@@ -45,7 +46,7 @@ const why = (e: unknown): string => { const x = e as { message?: string; cause?:
 const running = new WeakMap<Ctx, { step?: Step; percent?: number; failed?: UserError }>();
 const seen = (ctx: Ctx): Seen => getSetting<Seen>(ctx, 'update');
 const optionsOf = (ctx: Ctx): UpdateOptions => { if (!ctx.updates) throw new UserError('update-by-hand', {}, 409); return ctx.updates; };
-const wayOf = (o: UpdateOptions | undefined): UpdateState['by'] => (!o ? 'hand' : existsSync(join(o.root, '.git')) ? 'git' : o.apply ? 'button' : 'hand');
+const wayOf = (o: UpdateOptions | undefined): UpdateState['by'] => (!o ? 'hand' : o.container ? 'docker' : existsSync(join(o.root, '.git')) ? 'git' : o.apply ? 'button' : 'hand');
 
 export function updateState(ctx: Ctx): UpdateState {
   const o = ctx.updates; const own = o?.version ?? version; const s = seen(ctx); const r = running.get(ctx);
@@ -96,7 +97,7 @@ export async function dailyCheck(ctx: Ctx): Promise<void> {
 /** Checks what can be checked at once, then works in the background. The page asks for the state meanwhile. */
 export async function startUpdate(ctx: Ctx, actor: Actor): Promise<void> {
   const o = optionsOf(ctx); const by = wayOf(o);
-  if (by !== 'button') throw new UserError(by === 'git' ? 'update-git' : 'update-by-hand', {}, 409);
+  if (by !== 'button') throw new UserError(by === 'git' ? 'update-git' : by === 'docker' ? 'update-docker' : 'update-by-hand', {}, 409);
   if (running.get(ctx)?.step) throw new UserError('update-running', {}, 409);
   const now: { step?: Step; percent?: number; failed?: UserError } = { step: 'backup' }; running.set(ctx, now);
   let release: Release;
@@ -118,7 +119,7 @@ async function install(ctx: Ctx, o: UpdateOptions, release: Release, now: { step
   mkdirSync(dir, { recursive: true }); for (const old of ['next', 'part', 'ready.json', 'download']) rmSync(join(dir, old), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
   const backups = join(ctx.dataDir, 'backups'); mkdirSync(backups, { recursive: true });
-  const copy = join(backups, `before-update-${from}-${stamp(ctx).slice(0, 19).replace(/[:T]/g, '-')}.db`); await sqlite.backup(ctx.db.raw, copy);
+  const copy = join(backups, `before-update-${from}-${stamp(ctx).slice(0, 19).replace(/[:T]/g, '-')}.db`); await ctx.db.snapshot(copy);
 
   now.step = 'download'; now.percent = 0; const packed = join(dir, 'download'); await download(asset, packed, (percent) => { now.percent = percent; });
 

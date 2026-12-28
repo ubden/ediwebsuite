@@ -4,7 +4,8 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkForm, formDefaults, keptSecret } from '@webedi/core';
 import type { Field, Form, FormValues } from '@webedi/core';
-import { Db } from './db.ts';
+import { SqliteDb } from './db.ts';
+import type { Db } from './db.ts';
 import { forms } from './forms/index.ts';
 import { Secrets } from './secrets.ts';
 import { UserError, errorText } from './texts.ts';
@@ -23,6 +24,9 @@ export type LiveEvent =
   | { type: 'message'; id: number } | { type: 'job' } | { type: 'connection'; id: number } | { type: 'call-off'; partnerId: number }
   | { type: 'update' } | { type: 'shipment'; id: number } | { type: 'invoice'; id: number } | { type: 'master' };
 
+/** On a server, such as a container: other computers open the program, and whoever runs the server decides about ports and addresses. */
+export interface ServerMode { host: string; /** The addresses people use. With https, something in front of the program takes care of it. */ addresses: URL[]; /** Asked for when the first account is made, so that a stranger is not faster. */ setupCode: string }
+
 export interface Ctx {
   dataDir: string;
   db: Db;
@@ -33,18 +37,21 @@ export interface Ctx {
   now(): Date;
   /** Set while the ports for partners are open. */
   listeners?: () => ListenerState[];
+  server?: ServerMode;
+  /** Where phones and other computers open the program, and the certificate they have to trust first when it is our own. */
+  devices?: { urls: string[]; root?: string };
   /** Starts the program again, when something runs it that can do so. */
   restart?: () => void;
   /** Where updates come from and how they get in place. Missing in tests, which then ask nobody. */
   updates?: UpdateOptions;
 }
 
-export function createContext(options: { dataDir: string; log?: Log; now?: () => Date; dpapi?: boolean }): Ctx {
+export function createContext(options: { dataDir: string; log?: Log; now?: () => Date; dpapi?: boolean; /** Instead of the file in the data folder. */ db?: Db }): Ctx {
   mkdirSync(join(options.dataDir, 'files'), { recursive: true });
   const bus = new EventEmitter<{ live: [LiveEvent] }>();
   bus.setMaxListeners(200);
   return {
-    dataDir: options.dataDir, db: new Db(join(options.dataDir, 'webedi.db')), log: options.log ?? silentLog, bus,
+    dataDir: options.dataDir, db: options.db ?? new SqliteDb(join(options.dataDir, 'webedi.db')), log: options.log ?? silentLog, bus,
     secrets: new Secrets(options.dataDir, options.dpapi === undefined ? {} : { dpapi: options.dpapi }), now: options.now ?? (() => new Date()),
   };
 }

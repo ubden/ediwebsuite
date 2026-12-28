@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, refresh, useAction, useApi, useRole } from '../api.ts';
 import { date, t } from '../i18n.ts';
 import type { CertificateInfo, Company, Partner, Stored } from '../types.ts';
-import { Badge, Button, Card, Cells, Confirm, copy, Dialog, DownloadButton, Empty, Load, Notice, TextInput } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Cells, Confirm, copy, Dialog, DownloadButton, Empty, Load, Notice, TextInput } from '../ui/kit.tsx';
 import type { Tone } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
@@ -19,7 +19,7 @@ export function Certificates() {
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="max-w-2xl text-muted">{t('AS2 ve OFTP2 dosyaları sertifikalarla imzalanır ve şifrelenir. Bizim sertifikamızı ortağa verirsiniz, onunkini buraya eklersiniz.|AS2 and OFTP2 files are signed and encrypted with certificates. You give ours to the partner and add the one of the partner here.|AS2- und OFTP2-Dateien werden mit Zertifikaten signiert und verschlüsselt. Unseres geben Sie dem Partner, seines ergänzen Sie hier.')}</p><span className="flex gap-2">{actions}</span></div>
       <Card flush><Load query={query}>{(list) => list.length === 0 ? <Empty icon={ShieldCheck} title={t('Henüz sertifika yok|No certificates yet|Noch keine Zertifikate')} /> : (
-        <table className="table rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Kimin|Whose|Wessen')}</th><th>{t('Sahibi|Subject|Inhaber')}</th><th>{t('Bitiş|Valid until|Gültig bis')}</th><th>{t('Kullanan|Used by|Verwendet von')}</th></tr></thead>
+        <table ref={cards} className="table cards rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Kimin|Whose|Wessen')}</th><th>{t('Sahibi|Subject|Inhaber')}</th><th>{t('Bitiş|Valid until|Gültig bis')}</th><th>{t('Kullanan|Used by|Verwendet von')}</th></tr></thead>
           <tbody>{list.map((c) => { const tone = worst(c); return (
             <tr key={c.id} onClick={() => setOpen(c.id)}><td><button type="button" className="font-semibold">{c.name}</button></td><td>{t(kindName[c.kind])}</td><td className="max-w-80 truncate">{c.subject}</td>
               <td className="whitespace-nowrap"><span className={clsx('num', tone === 'err' && 'text-err', tone === 'warn' && 'text-warn')}>{date(c.validTo)}</span>{tone !== 'ok' && <div className="max-w-80 text-[0.93rem] whitespace-normal text-muted">{t(c.checks.find((x) => x.severity !== 'info')!.text)}</div>}</td><td>{c.usedBy.join(', ') || <span className="text-muted">–</span>}</td></tr>); })}</tbody></table>)}</Load></Card>

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const sources = ['packages/core/src', 'packages/label/src', 'packages/web/src', 'packages/web/public', 'packages/web/index.html', 'packages/web/vite.config.ts'];
+const sources = ['packages/core/src', 'packages/label/src', 'packages/web/src', 'packages/web/public', 'packages/web/index.html', 'packages/web/pwa.ts', 'packages/web/vite.config.ts'];
 /** The same for the same content: dates and line endings differ between a download, a copy and a working folder of git. */
 export function sourceHash(root) {
   const hash = createHash('sha256'); const list = [];

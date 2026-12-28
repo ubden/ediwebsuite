@@ -5,6 +5,7 @@ import { api, refresh, useAction, useApi, useForms } from '../api.ts';
 import { formOf } from '../forms/Record.tsx';
 import type { MasterName } from '../forms/Record.tsx';
 import { t } from '../i18n.ts';
+import { save } from '../save.ts';
 import type { ImportResult, Partner, Stored } from '../types.ts';
 import { Button, Dialog, Empty, Notice, TextInput } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -39,7 +40,7 @@ export function ImportDialog({ table, onClose }: { table: MasterName; onClose: (
   };
   const sample = (): void => {
     const head = form.fields.filter((f) => !f.advanced).map((f) => `"${t(f.label).replaceAll('"', '""')}"`).join(';');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([`\uFEFF${head}\r\n`], { type: 'text/csv' })); a.download = `${table}.csv`; a.click(); URL.revokeObjectURL(a.href);
+    save(`${table}.csv`, new Blob([`\uFEFF${head}\r\n`], { type: 'text/csv' }));
   };
   const required = form.fields.filter((f) => f.required && f.default === undefined && !map[f.name] && !(f.name === 'partnerId' && partnerId)); const r = check.data; const total = r ? r.created + r.updated : 0;
   const picker = <input ref={input} type="file" accept=".csv,.txt,.xlsx" className="hidden" onChange={(e) => { open(e.target.files?.[0]); e.target.value = ''; }} />;

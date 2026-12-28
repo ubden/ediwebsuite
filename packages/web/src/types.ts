@@ -18,5 +18,5 @@ export type { Preset } from '../../server/src/presets.ts';
 export type { ListenerState } from '../../server/src/transport/listeners.ts';
 export type { Sheet } from '../../server/src/sheet.ts';
 export type { TestStep } from '../../server/src/transport/driver.ts';
-export interface AppState { setUp: boolean; version: string; user: User | null; lang: User['lang']; company: string | null; demoFailed?: boolean; /** A newer version, only told to administrators. */ update?: string }
+export interface AppState { setUp: boolean; version: string; user: User | null; lang: User['lang']; company: string | null; demoFailed?: boolean; /** A newer version, only told to administrators. */ update?: string; /** On a server, such as a container. Whoever runs it decides about ports and addresses. */ hosted?: boolean }
 export type { UpdateState } from '../../server/src/updates.ts';

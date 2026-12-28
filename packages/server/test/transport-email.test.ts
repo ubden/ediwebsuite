@@ -6,6 +6,7 @@ import { SMTPServer } from 'smtp-server';
 import type { SMTPServerOptions } from 'smtp-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { collected, world } from './helpers.ts';
+import { patch } from './database.ts';
 import type { World } from './helpers.ts';
 import { hands, identity, imapServer, sample } from './transport-servers.ts';
 import type { ImapTest, Tls } from './transport-servers.ts';
@@ -14,7 +15,7 @@ let w: World; let h: ReturnType<typeof hands>; let good: Tls; const stops: (() =
 const secret = 'Pa$$w0rd-geheim'; const bad = 'other-secret-1'; const vda = sample('vda/4905-call-off.vda'); const delfor = sample('edifact/delfor-d04a.edi');
 let n = 0; const fresh = (): Buffer => Buffer.concat([delfor, Buffer.from(`\r\n${' '.repeat(++n)}`)]);
 /** The form has no field for it yet, the drivers know it already. */
-const pin = (id: number, certificate: number): void => { w.app.ctx.db.run("UPDATE connections SET data = json_set(data, '$.serverCertificateId', ?) WHERE id = ?", certificate, id); };
+const pin = (id: number, certificate: number): void => { patch(w.app.ctx, 'connections', { id }, { serverCertificateId: certificate }); };
 
 beforeAll(async () => { w = await world(); h = hands(w); good = await identity(); }, 60_000);
 afterAll(async () => { await w.stop(); for (const s of stops) await s(); });

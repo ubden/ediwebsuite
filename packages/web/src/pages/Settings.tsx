@@ -3,11 +3,12 @@ import type { FormValues } from '@webedi/core';
 import { DatabaseBackup, Download, KeyRound, Plus, RotateCw, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { api, ApiError, refresh, request, useAction, useApi, useForms, useRole } from '../api.ts';
+import { api, ApiError, refresh, request, useAction, useApi, useAppState, useForms, useRole } from '../api.ts';
 import { SchemaForm } from '../forms/SchemaForm.tsx';
 import type { Errors } from '../forms/SchemaForm.tsx';
 import { dateTime, num, size, t } from '../i18n.ts';
-import { Badge, Button, Card, Confirm, copy, Dialog, Empty, Load, Notice, Page, SaveBar, SearchBox, Spinner, Tabs, TextInput } from '../ui/kit.tsx';
+import { save } from '../save.ts';
+import { Badge, Button, Card, cards, Confirm, copy, Dialog, Empty, Load, Notice, Page, SaveBar, SearchBox, Spinner, Tabs, TextInput } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
 type FormName = 'company' | 'general' | 'network' | 'print';
@@ -26,15 +27,20 @@ export function SettingsPage() {
   );
 }
 
+/** On a server they come from its configuration. */
+const ofServer = ['lan', 'port', 'httpsPort', 'hostNames', 'allowFrom'];
+
 function Form({ name, restart }: { name: FormName; restart?: boolean }) {
+  const hosted = useAppState().data?.hosted && name === 'network';
   const form = useForms()?.[name]; const query = useApi<FormValues>(`/api/settings/${name}`); const { admin } = useRole(); const [changed, setChanged] = useState<FormValues>(); const [saved, setSaved] = useState(false);
   const save = useAction((v: FormValues) => api.put<FormValues>(`/api/settings/${name}`, v), { done: 'Kaydedildi.|Saved.|Gespeichert.', then: () => { setSaved(true); void refresh('/api/settings', '/api/state', '/api/partners', '/api/labels').then(() => setChanged(undefined)); } });
   if (!form) return <Spinner />;
   return <Load query={query}>{(stored) => { const values = changed ?? stored; return (
     <form onSubmit={(e) => { e.preventDefault(); save.mutate(values); }}>
-      {restart && saved && !changed && <div className="mb-4"><Restart text={t('Kapı ve ağ değişiklikleri yeniden başlatınca geçerli olur.|Changes of ports and network apply after a restart.|Änderungen an Ports und Netzwerk gelten nach einem Neustart.')} port={Number(stored.port)} /></div>}
+      {restart && saved && !changed && <div className="mb-4"><Restart text={t('Kapı ve ağ değişiklikleri yeniden başlatınca geçerli olur.|Changes of ports and network apply after a restart.|Änderungen an Ports und Netzwerk gelten nach einem Neustart.')} {...(hosted ? {} : { port: Number(stored.port) })} /></div>}
+      {hosted && <div className="mb-4"><Notice>{t('Adres ve kapılar sunucuda, docker/.env dosyasında ayarlanır. AS2 kapısını 4180, OFTP2 kapısını 6619 olarak bırakın, dışarıya hangi kapıdan açılacaklarını o dosya belirler.|The address and the ports are set on the server, in the file docker/.env. Leave the AS2 port at 4180 and the OFTP2 port at 6619, that file decides under which ports they are reachable.|Adresse und Ports werden auf dem Server in der Datei docker/.env eingestellt. Lassen Sie den AS2-Port auf 4180 und den OFTP2-Port auf 6619, die Datei bestimmt, unter welchen Ports sie erreichbar sind.')}</Notice></div>}
       {save.error?.fields && <div className="mb-4"><Notice tone="err">{t(save.error.text)}</Notice></div>}
-      <SchemaForm form={form} values={values} errors={save.error?.fields} disabled={!admin} onChange={setChanged} />
+      <SchemaForm form={form} values={values} errors={save.error?.fields} disabled={!admin} {...(hosted ? { hide: ofServer } : {})} onChange={setChanged} />
       {admin && changed && <SaveBar><Button onClick={() => { setChanged(undefined); save.reset(); }}>{t('Vazgeç|Discard|Verwerfen')}</Button><Button type="submit" look="primary" busy={save.isPending}>{t('Kaydet|Save|Speichern')}</Button></SaveBar>}
     </form>); }}</Load>;
 }
@@ -64,7 +70,7 @@ function Ranges() {
   const show = (r: Range): string => r.prefix + String(r.next).padStart(r.width, '0');
   return (
     <Card flush title={t('Numara aralıkları|Number ranges|Nummernkreise')} hint={t('Var olan bir sistemden geçiyorsanız sıradaki numarayı buradan ayarlayın.|When you move from another system, set the next number here.|Beim Umstieg von einem anderen System stellen Sie hier die nächste Nummer ein.')}><Load query={query}>{(list) => (
-      <table className="table rows-link"><thead><tr><th>{t('Numara|Number|Nummer')}</th><th>{t('Sıradaki|Next|Nächste')}</th><th>{t('Aralık|Range|Bereich')}</th><th>{t('Baştan başla|Start again|Neubeginn')}</th></tr></thead>
+      <table ref={cards} className="table cards rows-link"><thead><tr><th>{t('Numara|Number|Nummer')}</th><th>{t('Sıradaki|Next|Nächste')}</th><th>{t('Aralık|Range|Bereich')}</th><th>{t('Baştan başla|Start again|Neubeginn')}</th></tr></thead>
         <tbody>{list.filter((r) => !/^(transmission|interchange)/.test(r.name)).map((r) => <tr key={r.name} onClick={() => { if (admin) setEdit(r); }}><td><b className="font-semibold">{title(r.name)}</b><div className="text-[0.95rem] text-muted">{t(rangeNames[r.name.split(':')[0]!]?.[1] ?? '')}</div></td><td className="code font-semibold">{show(r)}</td><td className="num whitespace-nowrap">{r.first} – {r.last}</td><td>{r.reset === 'yearly' ? t('Her yıl|Every year|Jährlich') : t('Hiç|Never|Nie')}</td></tr>)}</tbody></table>)}</Load>
       {edit && <RangeDialog range={edit} title={title(edit.name)} onClose={() => { setEdit(undefined); void query.refetch(); }} />}</Card>
   );
@@ -89,7 +95,7 @@ function Users() {
   const query = useApi<UserRow[]>('/api/users'); const form = useForms()?.user; const [edit, setEdit] = useState<UserRow | 'new'>();
   return (
     <Card flush title={t('Kullanıcılar|Users|Benutzer')} hint={t('Yönetici ayarları ve bağlantıları değiştirir, kullanıcı günlük işi yapar, "yalnız görür" hiçbir şeyi değiştiremez.|An administrator changes settings and connections, an operator does the daily work, "read only" changes nothing.|Ein Administrator ändert Einstellungen und Verbindungen, ein Bearbeiter erledigt die tägliche Arbeit, „Nur lesen“ ändert nichts.')} actions={<Button look="primary" icon={Plus} onClick={() => setEdit('new')}>{t('Yeni kullanıcı|New user|Neuer Benutzer')}</Button>}>
-      <Load query={query}>{(list) => <table className="table rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Kullanıcı adı|User name|Benutzername')}</th><th>{t('Yetki|Right|Berechtigung')}</th><th /></tr></thead><tbody>{list.map((u) => <tr key={u.id} onClick={() => setEdit(u)}><td className="font-semibold">{u.name}</td><td className="code">{u.login}</td><td>{t(roleText[u.role] ?? u.role)}</td><td className="text-right">{!u.active && <Badge>{t('Kapalı|Off|Aus')}</Badge>}</td></tr>)}</tbody></table>}</Load>
+      <Load query={query}>{(list) => <table ref={cards} className="table cards rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Kullanıcı adı|User name|Benutzername')}</th><th>{t('Yetki|Right|Berechtigung')}</th><th /></tr></thead><tbody>{list.map((u) => <tr key={u.id} onClick={() => setEdit(u)}><td className="font-semibold">{u.name}</td><td className="code">{u.login}</td><td>{t(roleText[u.role] ?? u.role)}</td><td className="text-right">{!u.active && <Badge>{t('Kapalı|Off|Aus')}</Badge>}</td></tr>)}</tbody></table>}</Load>
       {edit && form && <UserDialog key={edit === 'new' ? 'new' : edit.id} user={edit === 'new' ? undefined : edit} onClose={() => setEdit(undefined)} />}
     </Card>
   );
@@ -129,7 +135,7 @@ function Backup() {
   const make = useAction(async () => {
     const r = await request('/api/backup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) }); const blob = await r.blob();
     const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? 'webedi.webedi');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); return blob.size;
+    save(name, blob); return blob.size;
   }, { done: (n) => t('Yedek indirildi ({s}).|The backup is downloaded ({s}).|Die Sicherung ist heruntergeladen ({s}).', { s: size(n) }), then: () => { setPassword(''); setAgain(''); } });
   const restore = useAction(async () => { const f = new FormData(); f.append('password', secret); f.append('file', file!, file!.name); const r = await request('/api/restore', { method: 'POST', body: f }); return (await r.json()) as { createdAt: string; restart: boolean }; }, { quiet: true, then: setReady });
   const secretInput = (value: string, set: (v: string) => void, label: string): React.ReactNode => <label><span className="mb-1 block font-medium">{t(label)}</span><input type="password" className="input" autoComplete="new-password" value={value} onChange={(e) => set(e.target.value)} /></label>;
@@ -169,7 +175,7 @@ function Audit() {
   const more = useAction((before: number) => api.get<AuditRow[]>(`/api/audit?q=${encodeURIComponent(q)}&before=${before}`), { then: (r) => setOlder((o) => [...o, ...r]) });
   return (
     <><div className="mb-3"><SearchBox value={q} onChange={setQ} placeholder={t('Kullanıcı, kayıt, ayrıntı ara|Search user, record, detail|Benutzer, Datensatz, Einzelheit suchen')} /></div>
-      <Card flush><Load query={query}>{(first) => { const list = [...first, ...older]; return list.length === 0 ? <Empty icon={ShieldAlert} title={t('Kayıt yok|No entries|Keine Einträge')} /> : <><table className="table"><thead><tr><th>{t('Zaman|Time|Zeit')}</th><th>{t('Kim|Who|Wer')}</th><th>{t('Ne|What|Was')}</th><th>{t('Ayrıntı|Detail|Einzelheit')}</th></tr></thead>
+      <Card flush><Load query={query}>{(first) => { const list = [...first, ...older]; return list.length === 0 ? <Empty icon={ShieldAlert} title={t('Kayıt yok|No entries|Keine Einträge')} /> : <><table ref={cards} className="table cards"><thead><tr><th>{t('Zaman|Time|Zeit')}</th><th>{t('Kim|Who|Wer')}</th><th>{t('Ne|What|Was')}</th><th>{t('Ayrıntı|Detail|Einzelheit')}</th></tr></thead>
         <tbody>{list.map((a) => <tr key={a.id}><td className="num whitespace-nowrap text-muted">{dateTime(a.at)}</td><td className="code">{a.user_name}</td><td className="whitespace-nowrap">{t(actionNames[a.action] ?? a.action)}{a.object && <div className="text-muted">{t(objectNames[a.object] ?? a.object)} {a.object_id && <span className="num">{Number.isInteger(Number(a.object_id)) ? num(Number(a.object_id)) : a.object_id}</span>}</div>}</td><td className="break-words text-muted">{a.detail}</td></tr>)}</tbody></table>
         {list.length % 100 === 0 && <div className="border-t border-line p-3 text-center"><Button small busy={more.isPending} onClick={() => more.mutate(list.at(-1)!.id)}>{t('Daha eskiler|Older|Ältere')}</Button></div>}</>; }}</Load></Card></>
   );

@@ -1,13 +1,13 @@
 /** The office network mode must stay an office network, also on a computer with a public address. */
+import { X509Certificate } from 'node:crypto';
 import { request } from 'node:https';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from 'vitest';
 import { getSetting, setSetting } from '../src/context.ts';
 import { officeNetwork, parseNetwork } from '../src/lan.ts';
-import { startApp } from '../src/app.ts';
 import { createHttp } from '../src/http.ts';
-import { password, world } from './helpers.ts';
+import { open, password, world } from './helpers.ts';
 
 test('only private addresses belong to the office', () => {
   const ok = officeNetwork();
@@ -25,12 +25,12 @@ test('the office port speaks HTTPS, keeps the certificate and refuses strange na
   expect(Object.keys(bad.fields)).toEqual(['allowFrom']);
   setSetting(w.app.ctx, 'network', { ...getSetting<Record<string, unknown>>(w.app.ctx, 'network'), lan: true, httpsPort: port, hostNames: ['edi.test', '192.168.77.7'] } as never);
   await w.app.close();
-  const start = () => startApp({ dataDir: w.dir, port: 0, dpapi: false, queue: false, log: { info: () => undefined, warn: () => undefined, error: (o) => { throw o; } } });
+  const start = () => open({ dataDir: w.dir, port: 0, dpapi: false, queue: false, log: { info: () => undefined, warn: () => undefined, error: (o) => { throw o; } } });
   let app = await start();
-  const kept = (): { cert: string } => JSON.parse(app.ctx.db.get<{ data: string }>("SELECT data FROM settings WHERE name = 'lan-certificate'")!.data);
-  const { cert } = kept();
+  const kept = (): { cert: string; root: string } => JSON.parse(app.ctx.db.get<{ data: string }>("SELECT data FROM settings WHERE name = 'lan-certificate'")!.data);
+  const { cert, root } = kept();
   const call = (host: string, o: { path: string; method?: string; headers?: Record<string, string>; body?: string }) => new Promise<{ status: number; cookie: string }>((done, fail) => {
-    const q = request({ host: '127.0.0.1', port, servername: 'edi.test', ca: cert, agent: false, path: o.path, method: o.method ?? 'GET', headers: { host: `${host}:${port}`, ...o.headers } }, (r) => { r.resume(); r.on('end', () => done({ status: r.statusCode!, cookie: String(r.headers['set-cookie'] ?? '') })); });
+    const q = request({ host: '127.0.0.1', port, servername: 'edi.test', ca: root, agent: false, path: o.path, method: o.method ?? 'GET', headers: { host: `${host}:${port}`, ...o.headers } }, (r) => { r.resume(); r.on('end', () => done({ status: r.statusCode!, cookie: String(r.headers['set-cookie'] ?? '') })); });
     q.on('error', fail); q.end(o.body);
   });
   try {
@@ -40,12 +40,18 @@ test('the office port speaks HTTPS, keeps the certificate and refuses strange na
     expect((await login('https://evil.example')).status).toBe(403);
     const inside = await login(`https://edi.test:${port}`);
     expect(inside.status).toBeLessThan(300); expect(inside.cookie).toMatch(/HttpOnly/); expect(inside.cookie).toMatch(/Secure/); expect(inside.cookie).toMatch(/SameSite=Strict/);
+    // What a phone needs: an issuer to trust, which can sign nothing else, and at most 825 days.
+    const issuer = new X509Certificate(root); const own = new X509Certificate(cert); expect([issuer.ca, own.ca]).toEqual([true, false]); expect(own.verify(issuer.publicKey)).toBe(true);
+    expect((Date.parse(own.validTo) - Date.parse(own.validFrom)) / 86_400_000).toBeLessThan(825); expect(app.ctx.devices).toMatchObject({ urls: expect.arrayContaining([`https://edi.test:${port}`]), root });
+    const load = await fetch(`${app.url}/api/devices/certificate`); expect(load.headers.get('content-type')).toBe('application/x-x509-ca-cert'); expect(new X509Certificate(Buffer.from(await load.arrayBuffer())).fingerprint256).toBe(issuer.fingerprint256);
     await app.close(); app = await start(); expect(kept().cert).toBe(cert);
+    // The certificate of version 2.0 had no issuer.
+    app.ctx.db.run("UPDATE settings SET data = ? WHERE name = 'lan-certificate'", JSON.stringify({ ...kept(), root: undefined })); await app.close(); app = await start(); expect(kept().root).not.toBe(root);
     // The same server, but this computer counts as a stranger.
     const c = JSON.parse(app.ctx.db.get<{ data: string }>("SELECT data FROM settings WHERE name = 'lan-certificate'")!.data) as { key: string; cert: string }; let asked = 0;
     const closed = await createHttp(app.ctx, { lan: () => { asked += 1; return false; }, https: { key: app.ctx.secrets.decrypt(c.key), cert: c.cert } });
     await closed.listen({ host: '127.0.0.1', port: 0 }); const at = (closed.server.address() as AddressInfo).port;
-    for (let i = 0; i < 3; i++) await expect(new Promise((done, fail) => request({ host: '127.0.0.1', port: at, servername: 'edi.test', ca: cert, agent: false, path: '/api/state' }, done).on('error', fail).end())).rejects.toThrow(/ECONNRESET|hang up|disconnected/);
+    for (let i = 0; i < 3; i++) await expect(new Promise((done, fail) => request({ host: '127.0.0.1', port: at, servername: 'edi.test', ca: kept().root, agent: false, path: '/api/state' }, done).on('error', fail).end())).rejects.toThrow(/ECONNRESET|hang up|disconnected/);
     expect(asked).toBe(3); await closed.close();
   } finally { await app.close(); await w.stop().catch(() => undefined); }
 });

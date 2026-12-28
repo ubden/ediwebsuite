@@ -5,6 +5,8 @@ import './styles.css';
 import { queryClient } from './api.ts';
 import { App } from './App.tsx';
 import { getLang, onLang } from './i18n.ts';
+import './pwa.ts';
+import './save.ts';
 import './theme.ts';
 import { Toasts } from './ui/toast.tsx';
 

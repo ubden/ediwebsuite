@@ -11,6 +11,7 @@ import { applyUpdate, finishUpdate, rollBack, updateState } from '../../../scrip
 import { tarEnd, tarHeader, tarPadding } from '../src/tar.ts';
 import { dailyCheck, isNewer } from '../src/updates.ts';
 import { client, collected, password, temporary, world } from './helpers.ts';
+import { patch } from './database.ts';
 import type { World } from './helpers.ts';
 
 const closers: (() => unknown)[] = [];
@@ -67,8 +68,8 @@ test('a new version is found, told to administrators only, and says nothing abou
 test('the daily look keeps to once a day and to the switch', async () => {
   const fake = await github('2.0.1'); const w = await installed(fake); const { ctx } = w.app;
   await dailyCheck(ctx); expect(fake.asked).toHaveLength(1); await dailyCheck(ctx); expect(fake.asked).toHaveLength(1);
-  ctx.db.run("UPDATE settings SET data = json_set(data, '$.checkedAt', '2020-01-01T00:00:00.000Z') WHERE name = 'update'"); await dailyCheck(ctx); expect(fake.asked).toHaveLength(2);
-  ctx.db.run("UPDATE settings SET data = json_set(data, '$.checkedAt', '2020-01-01T00:00:00.000Z') WHERE name = 'update'");
+  patch(ctx, 'settings', { name: 'update' }, { checkedAt: '2020-01-01T00:00:00.000Z' }); await dailyCheck(ctx); expect(fake.asked).toHaveLength(2);
+  patch(ctx, 'settings', { name: 'update' }, { checkedAt: '2020-01-01T00:00:00.000Z' });
   const general = await w.admin.get('/api/settings/general'); await w.admin.send('PUT', '/api/settings/general', { ...(general.data ?? general), updateCheck: false });
   await dailyCheck(ctx); expect(fake.asked).toHaveLength(2); expect(await w.admin.get('/api/update')).toMatchObject({ automatic: false });
 });

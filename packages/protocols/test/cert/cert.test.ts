@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import * as tls from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  CertError, certificateId, checkCertificate, createCsr, createSelfSigned, generateIdentity, generateRsaKey, keyMatchesCertificate,
+  CertError, certificateId, checkCertificate, createCsr, createSelfSigned, generateIdentity, generateRsaKey, generateTrustable, keyMatchesCertificate,
   parseCertificates, parsePfx, parsePrivateKey, readCertificate, toPem, type CheckOptions, type SelfSignedOptions,
 } from '../../src/cert/index.ts';
 import { sign, type Identity } from '../../src/cms/index.ts';
@@ -240,6 +240,17 @@ describe.skipIf(!hasOpenssl)('against OpenSSL', () => {
       box.openssl('pkcs12', '-export', '-nocerts', '-inkey', 'leaf.key', '-passout', 'pass:x', '-out', 'key.p12');
       expect(codeOf(() => parsePfx(box.read('key.p12'), 'x'))).toBe('pfx-no-certificate');
     });
+  });
+
+  it('makes a certificate that a phone can trust through its issuer, and that OpenSSL accepts in strict mode', async () => {
+    const { identity, root } = await generateTrustable({ issuer: { cn: 'WebEDI office 2026-01-02' }, subject: { cn: 'office' }, dnsNames: ['office', 'edi.firma.local'], ipAddresses: ['192.168.1.20'], validDays: 800, keyBits: 2048 });
+    expect(keyMatchesCertificate(identity.key, identity.cert)).toBe(true); expect(keyMatchesCertificate(identity.key, root)).toBe(false);
+    box.write('root.pem', toPem(root)); box.write('office.pem', toPem(identity.cert));
+    expect(box.openssl('verify', '-x509_strict', '-purpose', 'sslserver', '-verify_hostname', 'edi.firma.local', '-CAfile', 'root.pem', 'office.pem').toString()).toContain('office.pem: OK');
+    expect(box.openssl('verify', '-x509_strict', '-purpose', 'sslserver', '-verify_ip', '192.168.1.20', '-CAfile', 'root.pem', 'office.pem').toString()).toContain('OK');
+    const text = box.openssl('x509', '-in', 'root.pem', '-noout', '-text').toString(); expect(text).toMatch(/CA:TRUE, pathlen:0/); expect(text).toMatch(/Key Usage: critical\s+Certificate Sign\s*\n/);
+    // The issuer cannot be used as a server itself, and the certificate cannot sign others.
+    expect([new X509Certificate(root).ca, new X509Certificate(identity.cert).ca]).toEqual([true, false]); expect(new X509Certificate(identity.cert).checkIssued(new X509Certificate(root))).toBe(true);
   });
 
   it('agrees with Node on the summary', () => {

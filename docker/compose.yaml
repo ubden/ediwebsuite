@@ -1,0 +1,69 @@
+# WebEDI Suite with PostgreSQL. Put a password into the file .env beside this one (see .env.example), then: docker compose up -d
+# The first account needs a code: docker compose logs web
+name: webedi
+
+services:
+  web:
+    # From GitHub. In a copy of the repository `docker compose build` makes it from the source.
+    image: ghcr.io/ubden/ediwebsuite:${WEBEDI_VERSION:-latest}
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WEBEDI_DATABASE: postgres://webedi@db/webedi
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Write POSTGRES_PASSWORD into the file .env}
+      WEBEDI_URL: ${WEBEDI_URL:-http://localhost:4170}
+      WEBEDI_SETUP_CODE: ${WEBEDI_SETUP_CODE:-}
+      TZ: ${TZ:-Europe/Istanbul}
+    volumes:
+      - data:/data
+    ports:
+      - ${WEBEDI_LISTEN:-127.0.0.1:4170}:4170
+      - ${WEBEDI_AS2:-127.0.0.1:4180}:4180
+      - ${WEBEDI_OFTP2:-127.0.0.1:6619}:6619
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: webedi
+      POSTGRES_DB: webedi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Write POSTGRES_PASSWORD into the file .env}
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U webedi -d webedi -h 127.0.0.1]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    stop_grace_period: 1m
+
+  # Only with COMPOSE_PROFILES=https: takes care of the certificate and passes everything on to the program.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    depends_on: [web]
+    command: caddy reverse-proxy --from ${WEBEDI_URL:-https://localhost} --to web:4170 ${WEBEDI_HTTPS_OPTIONS:-}
+    volumes:
+      - certificates:/data
+    ports:
+      - 80:80
+      - 443:443
+
+volumes:
+  # Files, keys, logs and the nightly copies
+  data:
+  database:
+  certificates:

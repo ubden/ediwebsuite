@@ -41,7 +41,7 @@ export function messageRoutes(r: Router): void {
     if (query.partner) add('m.partner_id = ?', Number(query.partner));
     if (query.status) { const list = query.status.split(','); add(`m.status IN (${list.map(() => '?').join(', ')})`, ...list); }
     if (query.type) add("(', ' || m.types || ',') LIKE ?", `%, ${query.type},%`);
-    if (query.q) { const q = `%${query.q}%`; add('(m.ref LIKE ? OR m.file_name LIKE ? OR m.interchange_ref LIKE ? OR m.types LIKE ? OR p.name LIKE ? OR m.id IN (SELECT d.message_id FROM documents d WHERE d.data LIKE ?))', q, q, q, q, q, q); }
+    if (query.q) { const q = `%${query.q}%`; add('(m.ref LIKE ? OR m.file_name LIKE ? OR m.interchange_ref LIKE ? OR m.types LIKE ? OR p.name LIKE ? OR m.id IN (SELECT d.message_id FROM documents d WHERE CAST(d.data AS TEXT) LIKE ?))', q, q, q, q, q, q); }
     add('m.archived = ?', query.archived === '1' ? 1 : 0);
     const size = 50; const page = Math.max(0, Number(query.page) || 0); const cond = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     const total = ctx.db.get<{ n: number }>(`SELECT count(*) AS n FROM messages m LEFT JOIN partners p ON p.id = m.partner_id ${cond}`, ...params)!.n;

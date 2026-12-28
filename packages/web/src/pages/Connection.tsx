@@ -8,6 +8,7 @@ import { api, refresh, useAction, useApi, useForms, useRole } from '../api.ts';
 import { SchemaForm } from '../forms/SchemaForm.tsx';
 import { dateTime, t } from '../i18n.ts';
 import { KindTiles } from '../partner/Wizard.tsx';
+import { save } from '../save.ts';
 import type { Connection, ConnectionState, JobItem, LogLine, Partner, Preset, Sheet, Stored, TestStep } from '../types.ts';
 import { Badge, Button, Card, Cells, Confirm, copy, DownloadButton, Empty, Load, Notice, Page, SaveBar, Spinner, Tabs } from '../ui/kit.tsx';
 import { ConnectionBadge, kindNames } from '../ui/status.tsx';
@@ -103,10 +104,9 @@ function SheetView({ id, name }: { id: number; name: string }) {
   const query = useApi<Sheet>(`/api/connections/${id}/sheet`);
   return <Load query={query}>{(s) => {
     const text = s.rows.map((r) => `${t(r.label)}: ${t(r.value)}`).join('\n');
-    const save = (): void => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })); a.download = `${name}.txt`; a.click(); URL.revokeObjectURL(a.href); };
     return (
       <Card flush title={t('Bizim EDI bilgilerimiz|Our EDI parameters|Unsere EDI-Parameter')} hint={t('Ortağınızın EDI birimine gönderin. Parolalar burada yazmaz.|Send this to the EDI department of your partner. It contains no passwords.|Für die EDI-Abteilung Ihres Partners. Passwörter stehen nicht darin.')}
-        actions={<><Button icon={Copy} onClick={() => { copy(text); toast(t('Kopyalandı.|Copied.|Kopiert.')); }}>{t('Kopyala|Copy|Kopieren')}</Button><Button icon={Download} onClick={save}>{t('İndir|Download|Herunterladen')}</Button><Button icon={Printer} onClick={() => window.print()}>{t('Yazdır|Print|Drucken')}</Button></>}>
+        actions={<><Button icon={Copy} onClick={() => { copy(text); toast(t('Kopyalandı.|Copied.|Kopiert.')); }}>{t('Kopyala|Copy|Kopieren')}</Button><Button icon={Download} onClick={() => save(`${name}.txt`, new Blob([text], { type: 'text/plain;charset=utf-8' }))}>{t('İndir|Download|Herunterladen')}</Button><Button icon={Printer} onClick={() => window.print()}>{t('Yazdır|Print|Drucken')}</Button></>}>
         <table className="table"><tbody>{s.rows.map((r, i) => <tr key={i}><th className="w-64 align-top">{t(r.label)}</th><td className={clsx('break-all', typeof r.value === 'string' && 'code')}>{r.missing ? <Badge tone="warn">{t(r.value)}</Badge> : t(r.value)}</td></tr>)}</tbody></table>
         {s.certificateIds.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-line p-4"><span>{t('Bu sertifikayı da gönderin:|Send this certificate too:|Senden Sie auch dieses Zertifikat:')}</span>{s.certificateIds.map((c) => <DownloadButton key={c} small icon={Download} href={`/api/certificates/${c}/file?form=pem`}>.pem</DownloadButton>)}</div>}
       </Card>);

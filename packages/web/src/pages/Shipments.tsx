@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { api, useAction, useApi, useRole } from '../api.ts';
 import { date, num, t } from '../i18n.ts';
 import type { Partner, ShipmentListItem, Stored } from '../types.ts';
-import { Badge, Button, Card, Choice, Dialog, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Choice, Dialog, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
 import { MessageState, ShipmentState } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
@@ -33,7 +33,7 @@ export function ShipmentsPage() {
         {operator && picked.size > 0 && <Button className="ml-auto" icon={ReceiptText} busy={invoice.isPending} disabled={!sameCustomer} title={sameCustomer ? undefined : t('Yalnız aynı müşterinin sevkiyatları bir faturaya girer.|Only shipments of the same customer fit on one invoice.|Nur Sendungen desselben Kunden passen auf eine Rechnung.')} onClick={() => invoice.mutate([...picked])}>{t('Fatura hazırla ({n})|Prepare invoice ({n})|Rechnung vorbereiten ({n})', { n: picked.size })}</Button>}
       </div>
       <Card flush><Load query={q}>{(list) => list.length === 0 ? <Empty icon={Truck} title={get('q') || get('status') ? t('Bu seçime uyan sevkiyat yok|No shipment matches|Keine passende Sendung') : t('Henüz sevkiyat yok|No shipments yet|Noch keine Sendungen')} action={operator && <LinkButton to="/call-offs">{t('Çağrılara git|Go to call-offs|Zu den Abrufen')}</LinkButton>} /> : (
-        <table className="table rows-link"><thead><tr>{operator && <th className="w-8" />}<th>{t('Sevkiyat|Shipment|Sendung')}</th><th>{t('Müşteri|Customer|Kunde')}</th><th>{t('Yola çıkış|Despatch|Versand')}</th><th className="right">{t('Kutu|Boxes|Packstücke')}</th><th className="right">{t('Brüt|Gross|Brutto')}</th><th>{t('Durum|Status|Status')}</th><th>{t('Sevk bildirimi|Despatch advice|Lieferavis')}</th></tr></thead>
+        <table ref={cards} className="table cards rows-link"><thead><tr>{operator && <th className="w-8" />}<th>{t('Sevkiyat|Shipment|Sendung')}</th><th>{t('Müşteri|Customer|Kunde')}</th><th>{t('Yola çıkış|Despatch|Versand')}</th><th className="right">{t('Kutu|Boxes|Packstücke')}</th><th className="right">{t('Brüt|Gross|Brutto')}</th><th>{t('Durum|Status|Status')}</th><th>{t('Sevk bildirimi|Despatch advice|Lieferavis')}</th></tr></thead>
           <tbody>{list.map((s) => (
             <tr key={s.id} onClick={() => void go(`/shipments/${s.id}`)}>
               {operator && <td onClick={(e) => e.stopPropagation()}>{s.status === 'sent' && !s.invoiced && <input type="checkbox" className="check" aria-label={t('Fatura için seç|Choose for invoice|Für Rechnung wählen')} checked={picked.has(s.id)} onChange={() => setPicked((o) => { const n = new Set(o); if (!n.delete(s.id)) n.add(s.id); return n; })} />}</td>}

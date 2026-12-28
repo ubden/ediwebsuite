@@ -5,12 +5,12 @@ import { gzipSync } from 'node:zlib';
 import { expect, test } from 'vitest';
 import { checkForm, scheduleToVda4905, writeVda } from '@webedi/core';
 import type { DemandSchedule, ScheduleItem } from '@webedi/core';
-import { startApp } from '../src/app.ts';
+import type { App } from '../src/app.ts';
 import { nightly } from '../src/backup.ts';
 import { forms } from '../src/forms/index.ts';
 import { readNumber } from '../src/importRows.ts';
 import { presets } from '../src/presets.ts';
-import { client, password, world } from './helpers.ts';
+import { client, open, password, world } from './helpers.ts';
 
 test('presets fit the forms they fill', () => {
   for (const p of presets) {
@@ -58,7 +58,7 @@ test('a table of parts is checked first, then taken over, then updated', async (
 
 test('a backup brings everything back on another installation, with its secrets', async () => {
   const secret = 'a-long-backup-password'; const w = await world({ demo: true }); const dir = mkdtempSync(join(tmpdir(), 'webedi-test-'));
-  let other: Awaited<ReturnType<typeof world>> | undefined; let again: Awaited<ReturnType<typeof startApp>> | undefined;
+  let other: Awaited<ReturnType<typeof world>> | undefined; let again: App | undefined;
   try {
     await w.admin.send('POST', '/api/master/connections', { kind: 'webhook', name: 'ERP', url: 'http://127.0.0.1:9/x', auth: 'bearer', password: 'token-for-the-test', events: ['message.received'], active: false });
     const before = await w.admin.get('/api/messages'); const count = before.items.length; expect(count).toBeGreaterThan(0);
@@ -81,7 +81,7 @@ test('a backup brings everything back on another installation, with its secrets'
     await other.admin.send('POST', '/api/restart'); await expect.poll(() => restarted).toBe(1);
 
     await other.app.close();
-    again = await startApp({ dataDir: other.dir, port: 0, dpapi: false });
+    again = await open({ dataDir: other.dir, port: 0, dpapi: false });
     const c = client(again);
     await c.send('POST', '/api/login', { login: 'admin', password });
     expect((await c.get('/api/messages')).items).toHaveLength(count);

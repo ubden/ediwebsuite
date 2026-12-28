@@ -12,6 +12,9 @@ import { pollNow, signInRefused, testConnection, wakeQueue } from '../queue.ts';
 import type { L10n } from '@webedi/core';
 
 /** A failure with its explanation. */
+/** In SQL. The one database gives 0 for a switch that is off, the other one `false`. */
+export const activeConnection = (data: string): string => `coalesce(CAST(${data} ->> 'active' AS TEXT), '1') NOT IN ('0', 'false')`;
+
 export interface Failure { code: string; detail: string; text: L10n }
 export const failure = (json: unknown): Failure | null => { if (typeof json !== 'string' || json === '') return null; const e = JSON.parse(json) as { code: string; detail: string }; return { ...e, text: netText(e.code, { detail: e.detail }) }; };
 export interface LogLine { id: number; at: string; session: string | null; level: string; step: string; code: string; detail: string | null; stepText: L10n; text: L10n }
@@ -19,9 +22,9 @@ export interface ConnectionState { id: number; name: string; kind: string; partn
 export interface JobItem { id: number; kind: string; connectionId: number; connectionName: string; messageId: number | null; messageTitle: string | null; status: string; attempts: number; runAt: string; createdAt: string; lastError: Failure | null }
 
 export function connectionRoutes(r: Router): void {
-  r.get('/api/connections', 'viewer', ({ ctx }) => ctx.db.all<Record<string, string | number | null>>(`SELECT c.id, c.name, c.kind, c.state, c.last_ok_at, c.last_error_at, c.last_error, c.next_poll_at, c.data ->> 'partnerId' AS partner_id, coalesce(c.data ->> 'active', 1) AS active, p.name AS partner_name,
+  r.get('/api/connections', 'viewer', ({ ctx }) => ctx.db.all<Record<string, string | number | null>>(`SELECT c.id, c.name, c.kind, c.state, c.last_ok_at, c.last_error_at, c.last_error, c.next_poll_at, c.data ->> 'partnerId' AS partner_id, ${activeConnection('c.data')} AS active, p.name AS partner_name,
     (SELECT count(*) FROM jobs j WHERE j.connection_id = c.id AND j.status IN ('waiting', 'running')) AS waiting, (SELECT count(*) FROM jobs j WHERE j.connection_id = c.id AND j.status = 'failed') AS failed
-    FROM connections c LEFT JOIN partners p ON p.id = CAST(c.data ->> 'partnerId' AS INTEGER) ORDER BY c.name COLLATE NOCASE`).map((c) => ({
+    FROM connections c LEFT JOIN partners p ON p.id = CAST(c.data ->> 'partnerId' AS INTEGER) ORDER BY lower(c.name)`).map((c) => ({
     id: c.id, name: c.name, kind: c.kind, partnerId: c.partner_id === null ? null : Number(c.partner_id), partnerName: c.partner_name, active: Number(c.active) !== 0, state: c.state, lastOkAt: c.last_ok_at, lastErrorAt: c.last_error_at,
     lastError: failure(c.last_error), nextPollAt: c.next_poll_at, paused: signInRefused(ctx, c.id as number), waiting: c.waiting, failed: c.failed,
   })));

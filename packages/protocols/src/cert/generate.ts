@@ -103,7 +103,7 @@ const extension = (oid: string, critical: boolean, value: Der): Der =>
   seq(objectId(oid), ...(critical ? [tlv(0x01, Uint8Array.of(0xff))] : []), octetString(value));
 
 /** End entity for signing, encryption, TLS server and TLS client. */
-function extensions(options: CsrOptions, publicKeyInfo: Uint8Array | undefined): Der {
+function extensions(options: CsrOptions, publicKeyInfo: Uint8Array | undefined, issuerInfo?: Uint8Array): Der {
   const names = alternativeNames(options);
   return seq(
     ...(publicKeyInfo ? [extension('2.5.29.19', true, seq())] : []),
@@ -112,8 +112,16 @@ function extensions(options: CsrOptions, publicKeyInfo: Uint8Array | undefined):
     extension('2.5.29.37', false, seq(objectId(SERVER_AUTH), objectId(CLIENT_AUTH))),
     ...(names.length ? [extension('2.5.29.17', false, seq(...names))] : []),
     ...(publicKeyInfo ? [extension('2.5.29.14', false, octetString(keyId(publicKeyInfo)))] : []),
+    ...(issuerInfo ? [extension('2.5.29.35', false, seq(contextPrimitive(0, keyId(issuerInfo))))] : []),
   );
 }
+/** Signs end entities and nothing else. */
+const issuerExtensions = (publicKeyInfo: Uint8Array): Der => seq(
+  extension('2.5.29.19', true, seq(tlv(0x01, Uint8Array.of(0xff)), integer(0))),
+  // keyCertSign (bit 5)
+  extension('2.5.29.15', true, tlv(TAG.BIT_STRING, Uint8Array.of(2, 0b0000_0100))),
+  extension('2.5.29.14', false, octetString(keyId(publicKeyInfo))),
+);
 
 const keyId = (publicKeyInfo: Uint8Array): Uint8Array =>
   createHash('sha1').update(bitOctets(kids(parse(publicKeyInfo))[1])).digest();
@@ -126,27 +134,30 @@ function spki(key: KeyObject): Buffer {
 const signed = (body: Buffer, key: KeyObject): Buffer =>
   encode(seq(body, seq(objectId(RSA_SHA256), nul()), bitString(sign('sha256', body, key))));
 
-/** DER of a self-signed certificate for an existing key. */
-export function createSelfSigned(key: KeyObject, options: SelfSignedOptions): Uint8Array {
+function certificate(publicKeyInfo: Buffer, options: SelfSignedOptions, issuer: Der, signer: KeyObject, more: Der): Uint8Array {
   const now = Date.now();
   const from = options.validFrom ?? new Date(now - 3_600_000);
   const to = options.validTo ?? new Date(now + (options.validDays ?? 1095) * 86_400_000);
   if (!(to.getTime() > from.getTime())) throw new CertError('validity-invalid', 'The certificate would end before it begins');
   if (to.getUTCFullYear() > 9999 || from.getUTCFullYear() < 1950) throw new CertError('validity-invalid', 'The validity is out of range');
-  const publicKeyInfo = spki(key);
   const serial = randomBytes(16);
   serial[0] = (serial[0]! & 0x7f) | 0x40;
-  const subject = name(options.subject);
   return signed(encode(seq(
     context(0, integer(2)),
     integer(serial),
     seq(objectId(RSA_SHA256), nul()),
-    subject,
+    issuer,
     seq(timeValue(from), timeValue(to)),
-    subject,
+    name(options.subject),
     publicKeyInfo,
-    context(3, extensions(options, publicKeyInfo)),
-  )), key);
+    context(3, more),
+  )), signer);
+}
+
+/** DER of a self-signed certificate for an existing key. */
+export function createSelfSigned(key: KeyObject, options: SelfSignedOptions): Uint8Array {
+  const publicKeyInfo = spki(key);
+  return certificate(publicKeyInfo, options, name(options.subject), key, extensions(options, publicKeyInfo));
 }
 
 /** DER of a PKCS#10 request, for certificates from a CA such as the Odette CA. */
@@ -157,6 +168,17 @@ export function createCsr(key: KeyObject, options: CsrOptions): Uint8Array {
     spki(key),
     context(0, seq(objectId('1.2.840.113549.1.9.14'), setOf(extensions(options, undefined)))),
   )), key);
+}
+
+/**
+ * New RSA key with a certificate from an issuer that exists for this one signature. Phones only accept the certificate of
+ * an issuer as trusted. Its key is thrown away here, so whoever trusts it trusts this one certificate and no other.
+ */
+export async function generateTrustable(options: SelfSignedOptions & { issuer: SubjectInput; keyBits?: KeyBits }): Promise<{ identity: Identity; root: Uint8Array }> {
+  const [key, once] = await Promise.all([generateRsaKey(options.keyBits), generateRsaKey(options.keyBits)]);
+  const theirs = spki(once); const own = spki(key); const issuer = name(options.issuer);
+  const root = certificate(theirs, { ...options, subject: options.issuer }, issuer, once, issuerExtensions(theirs));
+  return { identity: { key, cert: certificate(own, options, issuer, once, extensions(options, own, theirs)) }, root };
 }
 
 /** New RSA key with a self-signed certificate. */

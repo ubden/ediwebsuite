@@ -150,8 +150,8 @@ function answerWithContrl(ctx: Ctx, id: number, partner: Stored<Partner>, result
 /** A receipt of the partner changes the status of what we sent. */
 function applyAcknowledgement(ctx: Ctx, id: number, a: Acknowledgement, partnerId: number | undefined): void {
   const sent = a.kind === 'syntax'
-    ? ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND interchange_ref = ? AND (partner_id = ? OR ? IS NULL) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId)
-    : ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND ref = ? AND (partner_id = ? OR ? IS NULL) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId);
+    ? ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND interchange_ref = ? AND (partner_id = ? OR ? = 0) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId ?? 0)
+    : ctx.db.get<MessageRow>("SELECT * FROM messages WHERE direction = 'out' AND ref = ? AND (partner_id = ? OR ? = 0) ORDER BY id DESC LIMIT 1", a.ref, partnerId, partnerId ?? 0);
   if (!sent) return;
   ctx.db.update('messages', id, { related_id: sent.id });
   addReceipt(ctx, sent.id, { at: stamp(ctx), kind: a.kind, status: a.status, messageId: id, ...(a.errors.length > 0 ? { text: a.errors.map((e) => `${e.code} ${e.text}`.trim()).join('; ') } : {}) });

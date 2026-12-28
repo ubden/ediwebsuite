@@ -1,9 +1,8 @@
-import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { request } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startApp } from '../src/app.ts';
-import { client, collected, password, temporary, world } from './helpers.ts';
+import { client, collected, discard, open, password, temporary, world } from './helpers.ts';
 import type { Client, World } from './helpers.ts';
 
 let w: World; let operator: Client; let viewer: Client;
@@ -92,8 +91,8 @@ describe('secrets', () => {
     for (const f of files) { let text = ''; try { text = readFileSync(f, 'latin1'); } catch { continue; } expect(text.includes(password) || text.includes('geheim-1234'), f).toBe(false); }
   });
   it('reads them again after a restart', async () => {
-    const dataDir = temporary(); const a = await startApp({ dataDir, port: 0, dpapi: false }); await a.ctx.secrets.ready; const sealed = a.ctx.secrets.encrypt('x'); await a.close();
-    const b = await startApp({ dataDir, port: 0, dpapi: false }); await b.ctx.secrets.ready; expect(b.ctx.secrets.decrypt(sealed)).toBe('x'); await b.close(); rmSync(dataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    const dataDir = temporary(); const a = await open({ dataDir, port: 0, dpapi: false }); await a.ctx.secrets.ready; const sealed = a.ctx.secrets.encrypt('x'); await a.close();
+    const b = await open({ dataDir, port: 0, dpapi: false }); await b.ctx.secrets.ready; expect(b.ctx.secrets.decrypt(sealed)).toBe('x'); await b.close(); await discard(dataDir);
   });
 });
 

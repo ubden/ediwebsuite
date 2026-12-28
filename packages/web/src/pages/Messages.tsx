@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import { api, useAction, useApi, useRole } from '../api.ts';
 import { dateTime, num, t } from '../i18n.ts';
 import type { MessageListItem, Partner, Stored } from '../types.ts';
-import { Badge, Button, Card, Choice, Empty, LinkButton, Load, Page, SearchBox, TypePlate } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Choice, Empty, LinkButton, Load, Page, SearchBox, TypePlate } from '../ui/kit.tsx';
 import { MessageState, messageStateNames, sourceNames } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
@@ -29,7 +29,7 @@ export function MessagesPage() {
         <Load query={list}>{(d) => d.items.length === 0 ? (
           <Empty icon={Inbox} title={filtered || archived ? t('Bu seçime uyan mesaj yok|No message matches|Keine passende Nachricht') : t('Henüz mesaj yok|No messages yet|Noch keine Nachrichten')}>{!filtered && !archived && t('Bir dosyayı sayfaya bırakın ya da bir bağlantı kurun, gelen mesajlar burada görünür.|Drop a file on the page or set up a connection. Incoming messages appear here.|Datei auf die Seite ziehen oder eine Verbindung einrichten. Eingehende Nachrichten erscheinen hier.')}</Empty>
         ) : (<>
-          <table className="table rows-link">
+          <table ref={cards} className="table cards rows-link">
             <thead><tr>{operator && <th className="w-8"><input type="checkbox" className="check" aria-label={t('Hepsini seç|Select all|Alle auswählen')} checked={d.items.every((m) => picked.has(m.id))} onChange={(e) => setPicked(e.target.checked ? new Set(d.items.map((m) => m.id)) : new Set())} /></th>}<th className="w-8" /><th>{t('Tür|Type|Typ')}</th><th>{t('Numara|Number|Nummer')}</th><th>{t('Ortak|Partner|Partner')}</th><th>{t('Yol|Channel|Weg')}</th><th>{t('Durum|Status|Status')}</th><th className="right">{t('Zaman|Time|Zeit')}</th></tr></thead>
             <tbody>{d.items.map((m) => (
               <tr key={m.id} onClick={() => void go(`/messages/${m.id}`)} className={clsx(m.unread && 'font-semibold')}>

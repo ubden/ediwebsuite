@@ -7,6 +7,7 @@ import type { ZodType } from 'zod';
 import { mayActAs, sessionUser, tokenActor } from './auth.ts';
 import type { Role, User } from './auth.ts';
 import type { Actor, Ctx } from './context.ts';
+import { isAway } from './db.ts';
 import { UserError, errorText } from './texts.ts';
 
 /** With the port: cookies are shared by all ports of a host, and two installations must not sign each other out. */
@@ -60,5 +61,6 @@ function identify(ctx: Ctx, req: FastifyRequest, need: Need): { actor: Actor; us
 export function answerTo(e: unknown): { status: number; body: object } | undefined {
   if (e instanceof UserError) return { status: e.status, body: { code: e.code, text: e.text ?? errorText(e.code, e.params), ...(e.fields ? { fields: e.fields } : {}) } };
   if (e instanceof z.ZodError) return { status: 400, body: { code: 'bad-request', text: errorText('bad-request', { detail: e.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') }) } };
+  if (isAway(e)) return { status: 503, body: { code: 'database-away', text: errorText('database-away') } };
   return undefined;
 }

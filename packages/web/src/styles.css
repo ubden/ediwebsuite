@@ -58,6 +58,21 @@
   .table tbody tr:last-child td { @apply border-b-0; }
   .table.rows-link tbody tr { @apply cursor-pointer hover:bg-sunken; }
   .right { text-align: right; }
+  /* Fingers need more room than a mouse, and an iPhone zooms into every field with letters below 16 px. */
+  @media (pointer: coarse) {
+    .input { font-size: 16px; min-height: 2.9rem; }
+    .check { @apply size-5; }
+  }
+}
+/* Outside of the layers, so that it wins over the widths of the columns. */
+@media (width < 40rem) {
+  .table.cards, .table.cards tbody { display: block; min-width: 0; }
+  .table.cards thead { display: none; }
+  .table.cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.9rem; padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); }
+  .table.cards tbody tr:last-child { border-bottom: 0; }
+  .table.cards td { display: block; min-width: 0; max-width: 100%; padding: 0; border: 0; text-align: left; }
+  .table.cards td:empty, .table.cards td[data-none] { display: none; }
+  .table.cards td.num[data-head]::before { content: attr(data-head) ': '; font-weight: 400; color: var(--muted); }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes spin { to { transform: rotate(1turn); } }

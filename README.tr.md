@@ -49,6 +49,29 @@ Program günde bir kez GitHub'a yeni sürüm olup olmadığını sorar ve varsa 
 Günlük denetim *Ayarlar > Genel* altından kapatılabilir. Git ile alınan klasör `git pull` ile güncellenir.
 Ayrıntı: [İşletme](docs/tr/isletme.md#güncelleme).
 
+## Telefonda
+
+WebEDI'yi telefonun ya da tabletin ana ekranına koyun: etiketi kamerayla okuyun, çağrılara ve mesajlara bakın, e-postadaki dosyayı paylaşın (Android).
+Ofis ağını açın, sonra kişi menüsü > *Uygulama olarak kur* QR kodunu ve bütün adımları gösterir. Ayrıntı: [Telefon ve tablet](docs/tr/telefon.md).
+
+<table>
+<tr>
+<td width="33%"><img src="docs/images/tr/phone-today.webp" alt="Telefonda Bugün sayfası"></td>
+<td width="33%"><img src="docs/images/tr/phone-messages.webp" alt="Telefonda kart görünümünde mesajlar"></td>
+<td width="33%"><img src="docs/images/tr/phone-scan.webp" alt="Telefon kamerasıyla etiket okuma"></td>
+</tr>
+</table>
+
+## İsterseniz sunucuda
+
+Yukarıdaki kurulum için bunların hiçbiri gerekmez. Sunucunuz varsa aynı program orada **Docker ve PostgreSQL** ile, kendi alan adınız ve HTTPS ile de çalışır.
+Verilerinizi birinden ötekine yedekle taşırsınız. Bütün adımlar [Docker ve PostgreSQL](docs/tr/docker.md) sayfasında.
+
+```sh
+cd docker && cp .env.example .env    # içine bir parola yazın
+docker compose up -d
+```
+
 ## Neler yapar
 
 ### Her dosyayı açıklar
@@ -120,6 +143,7 @@ flowchart TB
 - **Gerçek müşteri bağlantısı, gerçek etiket yazıcısı ve el terminaliyle denenmedi.** Barkodlar resimden geri okundu.
   AS2 ve OFTP2 tek bilgisayarda ücretsiz mendelson programlarıyla denendi, ayrıntı [bağlantılar](docs/tr/baglantilar.md) belgesinde.
 - **Elle yalnız Windows'ta denendi.** Linux ve macOS aynı kodu kullanır. Orada bir sorun görürseniz kayıt açın.
+- **Telefon uygulaması Chrome ile otomatik denendi,** gerçek iPhone ve Android telefonlarda henüz denenmedi. Docker imajı her değişiklikte GitHub'da denenir.
 - **Etiket yerleşimleri** Odette LL08 v2.3 ve OTL v1.4 belgelerinden alındı, VDA 4994 v2.0'dan değil. VDA 4902 için resmî
   bir küçük kutu yerleşimi bulunamadı. Taşıma belgesinin (VDA 4939) yerleşimi bize aittir.
 - BMW lojistik, Mercedes-Benz, eski PSA, TOFAŞ, Oyak Renault ve Ford Otosan için **herkese açık bağlantı bilgisi
@@ -133,6 +157,8 @@ Diğer sınırlar [etiket](packages/label/README.md) ve [protokol](packages/prot
 
 - [Bağlantılar](docs/tr/baglantilar.md): OFTP2, AS2 ve diğerleri, kapılar, sertifikalar
 - [İşletme](docs/tr/isletme.md): ofis ağı, otomatik başlatma, yedek, güncelleme, başka bilgisayara taşıma
+- [Telefon ve tablet](docs/tr/telefon.md): ana ekranda uygulama, sertifika
+- [Docker ve PostgreSQL](docs/tr/docker.md): sunucuda, isteğe bağlı
 - [REST API ve webhook](docs/api.md) (İngilizce)
 - [Değişiklikler](CHANGELOG.md), [katkı](CONTRIBUTING.md) (İngilizce), [kaynaklı araştırma notları](docs/research/)
 

@@ -87,6 +87,8 @@ function end(root, result) {
 const versionOf = (file) => { const { DatabaseSync } = process.getBuiltinModule('node:sqlite'); const db = new DatabaseSync(file, { readOnly: true }); try { return db.prepare('PRAGMA user_version').get().user_version; } finally { db.close(); } };
 /** The old version cannot read a database that the new one has changed. It gets the copy made before, the other one is kept. */
 function restoreDatabase({ dataDir, copy }) {
+  // PostgreSQL: only the server can reach it. The old version takes the copy when it finds changes of the new one.
+  if (process.env.WEBEDI_DATABASE && copy && existsSync(copy)) { copyFileSync(copy, join(dataDir, 'rollback.db')); return; }
   const file = join(dataDir ?? '', 'webedi.db');
   if (!copy || !existsSync(copy) || !existsSync(file) || versionOf(file) === versionOf(copy)) return;
   const aside = join(dataDir, `before-rollback-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}`); mkdirSync(aside, { recursive: true });

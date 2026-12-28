@@ -12,7 +12,7 @@ import { PrintDialog } from '../labels/print.tsx';
 import type { PrintJob } from '../labels/print.tsx';
 import { Scan } from '../labels/Scan.tsx';
 import type { ShipmentLabel, ShipmentListItem } from '../types.ts';
-import { Badge, Button, Card, Empty, Load, Page, Tabs } from '../ui/kit.tsx';
+import { Badge, Button, Card, cards, Empty, Load, Page, Tabs } from '../ui/kit.tsx';
 import { packNames } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
@@ -46,7 +46,7 @@ interface Job { id: number; at: string; user_name: string; template: string; tar
 function Log() {
   const q = useApi<Job[]>('/api/labels/jobs');
   return <Card flush><Load query={q}>{(list) => list.length === 0 ? <Empty icon={Printer} title={t('Henüz etiket basılmadı|No labels printed yet|Noch keine Etiketten gedruckt')} /> : (
-    <table className="table"><thead><tr><th>{t('Zaman|Time|Zeit')}</th><th>{t('Kişi|User|Benutzer')}</th><th>{t('Etiket|Label|Etikett')}</th><th className="right">{t('Adet|Count|Anzahl')}</th><th>{t('Sevkiyat|Shipment|Sendung')}</th><th>{t('Çıktı|Output|Ausgabe')}</th><th /></tr></thead>
+    <table ref={cards} className="table cards"><thead><tr><th>{t('Zaman|Time|Zeit')}</th><th>{t('Kişi|User|Benutzer')}</th><th>{t('Etiket|Label|Etikett')}</th><th className="right">{t('Adet|Count|Anzahl')}</th><th>{t('Sevkiyat|Shipment|Sendung')}</th><th>{t('Çıktı|Output|Ausgabe')}</th><th /></tr></thead>
       <tbody>{list.map((j) => <tr key={j.id}><td className="num whitespace-nowrap">{dateTime(j.at)}</td><td>{j.user_name}</td><td>{j.template.split(', ').map((x) => t(labelTemplates[x as TemplateId]?.name ?? x)).join(', ')}</td><td className="num right">{num(j.labels)}</td><td>{j.shipment_id && <Link className="code text-brand-text hover:underline" to={`/shipments/${j.shipment_id}`}>{j.shipment_no}</Link>}</td><td>{j.target.toUpperCase().replace('PRINTER', t('Yazıcı|Printer|Drucker'))}</td><td>{j.reprint > 0 && <Badge tone="warn">{t('{n} yeniden baskı|{n} {n?reprint:reprints}|{n} {n?Nachdruck:Nachdrucke}', { n: j.reprint })}</Badge>}</td></tr>)}</tbody></table>
   )}</Load></Card>;
 }

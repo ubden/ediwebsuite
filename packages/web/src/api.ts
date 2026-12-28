@@ -30,7 +30,7 @@ export const api = {
   upload: <T>(url: string, files: File[]): Promise<T> => { const f = new FormData(); for (const x of files) f.append('file', x, x.name); return json<T>(url, { method: 'POST', body: f }); },
 };
 
-export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: (n, e) => !(e instanceof ApiError && e.status >= 400) && n < 2, staleTime: 5_000, refetchOnWindowFocus: true } } });
+export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: (n, e) => !(e instanceof ApiError && e.status >= 400) && n < 2, retryDelay: (n) => 300 * 2 ** n, staleTime: 5_000, refetchOnWindowFocus: true } } });
 
 /** The path is the key: events of the server make paths stale. */
 export const useApi = <T>(url: string | null | undefined | false): UseQueryResult<T, ApiError> => useQuery<T, ApiError>({ queryKey: [url || '-'], queryFn: () => api.get<T>(url as string), enabled: Boolean(url) });
@@ -62,14 +62,20 @@ const stale: Record<LiveEvent['type'], string[]> = {
 export function useLive(): boolean {
   const [online, setOnline] = useState(true);
   useEffect(() => {
-    const source = new EventSource('/api/events'); const waiting = new Set<string>(); let timer: ReturnType<typeof setTimeout> | undefined; let lost = false; let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-    source.onmessage = (m) => {
-      for (const p of stale[(JSON.parse(m.data as string) as LiveEvent).type] ?? []) waiting.add(p);
-      timer ??= setTimeout(() => { timer = undefined; const list = [...waiting]; waiting.clear(); void refresh(...list); }, 250);
+    let source: EventSource; const waiting = new Set<string>(); let timer: ReturnType<typeof setTimeout> | undefined; let lost = false; let offlineTimer: ReturnType<typeof setTimeout> | undefined;
+    const listen = (): void => {
+      source = new EventSource('/api/events');
+      source.onmessage = (m) => {
+        for (const p of stale[(JSON.parse(m.data as string) as LiveEvent).type] ?? []) waiting.add(p);
+        timer ??= setTimeout(() => { timer = undefined; const list = [...waiting]; waiting.clear(); void refresh(...list); }, 250);
+      };
+      source.onopen = () => { clearTimeout(offlineTimer); offlineTimer = undefined; setOnline(true); if (lost) void queryClient.invalidateQueries(); lost = false; };
+      source.onerror = () => { lost = true; offlineTimer ??= setTimeout(() => setOnline(false), 2500); };
     };
-    source.onopen = () => { clearTimeout(offlineTimer); offlineTimer = undefined; setOnline(true); if (lost) void queryClient.invalidateQueries(); lost = false; };
-    source.onerror = () => { lost = true; offlineTimer ??= setTimeout(() => setOnline(false), 2500); };
-    return () => { source.close(); clearTimeout(timer); clearTimeout(offlineTimer); };
+    // The browser keeps a page for the way back, and with it one of the six connections it allows. The next page would have to wait for it.
+    const leave = (): void => source.close(); const back = (e: PageTransitionEvent): void => { if (e.persisted) { lost = true; listen(); } };
+    listen(); addEventListener('pagehide', leave); addEventListener('pageshow', back);
+    return () => { source.close(); removeEventListener('pagehide', leave); removeEventListener('pageshow', back); clearTimeout(timer); clearTimeout(offlineTimer); };
   }, []);
   return online;
 }

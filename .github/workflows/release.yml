@@ -24,3 +24,20 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/SHA256SUMS.txt --verify-tag --title "WebEDI Suite ${GITHUB_REF_NAME#v}" --notes-file release/notes.md
         env:
           GH_TOKEN: ${{ github.token }}
+  # ghcr.io/ubden/ediwebsuite for docker/compose.yaml. The first time, make the package public once: github.com/ubden > Packages > ediwebsuite > Package settings.
+  image:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          version=${GITHUB_REF_NAME#v}; image=ghcr.io/ubden/ediwebsuite
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 -f docker/Dockerfile --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image:$version" -t "$image:${version%%.*}" -t "$image:latest" .

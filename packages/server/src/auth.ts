@@ -3,7 +3,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { Lang } from '@webedi/core';
 import { audit, stamp, system } from './context.ts';
 import type { Actor, Ctx } from './context.ts';
-import { UserError } from './texts.ts';
+import { UserError, errorText } from './texts.ts';
 
 export type Role = 'admin' | 'operator' | 'viewer';
 export interface User { id: number; login: string; name: string; role: Role; lang: Lang; active: number; last_login_at: string | null }
@@ -43,9 +43,18 @@ function guard(ctx: Ctx, keys: string[]): { failed(): void; passed(): void } {
   };
 }
 
+const plainCode = (code: string): Buffer => createHash('sha256').update(code.replace(/[\s-]/g, '').toUpperCase()).digest();
+/** On a server everybody who reaches it could make the first account. Only its owner can read the code in the log. */
+export function checkSetupCode(ctx: Ctx, given: string, ip: string): void {
+  if (!ctx.server) return;
+  const g = guard(ctx, [`setup:${ip}`]);
+  if (!timingSafeEqual(plainCode(given), plainCode(ctx.server.setupCode))) { g.failed(); throw new UserError('invalid', {}, 422, { setupCode: errorText('setup-code') }); }
+  g.passed();
+}
+
 export async function login(ctx: Ctx, name: string, password: string, from: { ip: string; agent?: string }): Promise<{ user: User; token: string; maxAge: number }> {
   const g = guard(ctx, [`ip:${from.ip}`, `user:${name.toLowerCase()}`]);
-  const row = ctx.db.get<User & { password: string }>(`SELECT ${userColumns}, password FROM users WHERE login = ?`, name);
+  const row = ctx.db.get<User & { password: string }>(`SELECT ${userColumns}, password FROM users WHERE lower(login) = lower(?)`, name);
   // The same work for unknown names, so that the time does not tell which names exist.
   const ok = await verifyPassword(password, row?.password ?? 'scrypt:15:8:1:AAAAAAAAAAAAAAAAAAAAAA==:AAAA');
   if (!row || !ok || !row.active) { g.failed(); audit(ctx, { ...system, name }, 'login-failed', 'user', row?.id, from.ip); throw new UserError('login', {}, 401); }
@@ -83,7 +92,7 @@ export async function saveUser(ctx: Ctx, actor: Actor, id: number | undefined, v
   const password = v.password ? await hashPassword(v.password) : undefined;
   if (id === undefined && !password) throw new UserError('invalid', {}, 422, { password: { tr: 'Parola gerekli.', en: 'A password is required.', de: 'Ein Passwort ist erforderlich.' } });
   return ctx.db.tx(() => {
-    if (ctx.db.get('SELECT 1 FROM users WHERE login = ? AND id <> ?', v.login, id ?? 0)) throw new UserError('exists', {}, 409);
+    if (ctx.db.get('SELECT 1 FROM users WHERE lower(login) = lower(?) AND id <> ?', v.login, id ?? 0)) throw new UserError('exists', {}, 409);
     const row = { login: v.login, name: v.name, role: v.role, lang: v.lang, active: v.active, ...(password ? { password } : {}) };
     if (id === undefined) id = ctx.db.insert('users', { ...row, created_at: stamp(ctx) });
     else {

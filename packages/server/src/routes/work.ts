@@ -17,7 +17,7 @@ import { buildInvoice } from '../outgoing.ts';
 import { boxCount, cancelShipment, createEmptyShipment, createShipments, deleteDraft, previewAsn, saveShipment, sendShipment, shipmentIssues, shipmentRow } from '../shipments.ts';
 import type { ShipmentRow } from '../shipments.ts';
 import { UserError } from '../texts.ts';
-import { failure } from './connections.ts';
+import { activeConnection, failure } from './connections.ts';
 import type { Failure } from './connections.ts';
 import { listItem } from './messages.ts';
 import type { MessageListItem } from './messages.ts';
@@ -63,7 +63,7 @@ function invoiceDetail(ctx: Ctx, id: number): InvoiceDetail {
   if (!r) throw new UserError('not-found', {}, 404);
   return {
     ...invoiceItem(r), data: JSON.parse(r.data) as Invoice, issues: r.status === 'sent' ? [] : invoiceIssues(ctx, id), match: r.direction === 'in' ? matchInvoice(ctx, id) : [],
-    shipments: ctx.db.all<{ id: number; shipmentNo: string }>('SELECT s.id, s.shipment_no AS shipmentNo FROM invoice_shipments i JOIN shipments s ON s.id = i.shipment_id WHERE i.invoice_id = ?', id),
+    shipments: ctx.db.all<{ id: number; shipmentNo: string }>('SELECT s.id, s.shipment_no AS "shipmentNo" FROM invoice_shipments i JOIN shipments s ON s.id = i.shipment_id WHERE i.invoice_id = ?', id),
     invoiceFormat: ctx.db.get<{ f: string | null }>("SELECT data ->> 'invoiceFormat' AS f FROM partners WHERE id = ?", r.partner_id)?.f ?? 'none',
   };
 }
@@ -85,9 +85,9 @@ function today(ctx: Ctx): Today {
   const list = (where: string, limit = 8): MessageListItem[] => ctx.db.all<{ id: number }>(`SELECT id FROM messages WHERE archived = 0 AND ${where} ORDER BY id DESC LIMIT ${limit}`).map((m) => listItem(ctx, m.id));
   return {
     callOffs: positions.filter((p) => itemTimes.has(p.itemId)).map((p) => ({ itemId: p.itemId, partnerName: p.partnerName, customerPart: p.customerPart, delta: p.delta ?? null, status: p.status ?? 'new', at: itemTimes.get(p.itemId)! })).sort((a, b) => b.at.localeCompare(a.at) || Math.abs(b.delta ?? 0) - Math.abs(a.delta ?? 0)).slice(0, 12),
-    due, week, drafts: ctx.db.all<ShipmentJoin>(`${shipmentSql} WHERE s.status = 'draft' ORDER BY s.despatch_date, s.id LIMIT 8`).map(shipmentItem),
+    due, week, drafts: ctx.db.all<ShipmentJoin>(`${shipmentSql} WHERE s.status = 'draft' ORDER BY s.despatch_date NULLS FIRST, s.id LIMIT 8`).map(shipmentItem),
     problems: list("(status IN ('failed', 'rejected') OR (direction = 'in' AND status = 'attention'))"), waiting: overdueReceipts(ctx).slice(0, 8).map((m) => listItem(ctx, m.id)),
-    connections: ctx.db.all<{ id: number; name: string; kind: string; state: string; last_error: string | null }>("SELECT id, name, kind, state, last_error FROM connections WHERE coalesce(data ->> 'active', 1) <> 0 ORDER BY state = 'error' DESC, name").map((c) => ({ id: c.id, name: c.name, kind: c.kind, state: c.state, error: failure(c.last_error) })),
+    connections: ctx.db.all<{ id: number; name: string; kind: string; state: string; last_error: string | null }>(`SELECT id, name, kind, state, last_error FROM connections WHERE ${activeConnection('data')} ORDER BY state = 'error' DESC, name`).map((c) => ({ id: c.id, name: c.name, kind: c.kind, state: c.state, error: failure(c.last_error) })),
     counts: {
       messagesToday: n("SELECT count(*) AS n FROM messages WHERE direction = 'in' AND created_at >= ?", start), sentToday: n("SELECT count(*) AS n FROM messages WHERE direction = 'out' AND created_at >= ?", start), labelsToday: n('SELECT coalesce(sum(labels), 0) AS n FROM label_jobs WHERE at >= ?', start),
       partners: n("SELECT count(*) AS n FROM partners WHERE role = 'customer'"), parts: n('SELECT count(*) AS n FROM parts'), connections: n('SELECT count(*) AS n FROM connections'), messages: n('SELECT count(*) AS n FROM messages'),
@@ -115,7 +115,7 @@ export function workRoutes(r: Router): void {
     const where: string[] = ['1 = 1']; const p: (string | number)[] = [];
     if (query.status) { where.push('s.status = ?'); p.push(query.status); }
     if (query.partner) { where.push('s.partner_id = ?'); p.push(Number(query.partner)); }
-    if (query.q) { where.push('(s.shipment_no LIKE ? OR s.data LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
+    if (query.q) { where.push('(s.shipment_no LIKE ? OR CAST(s.data AS TEXT) LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
     return ctx.db.all<ShipmentJoin>(`${shipmentSql} WHERE ${where.join(' AND ')} ORDER BY s.status = 'draft' DESC, s.id DESC LIMIT 300`, ...p).map(shipmentItem);
   });
   r.post('/api/shipments', 'operator', z.union([z.object({ lines: z.array(z.object({ itemId: z.number().int(), quantity: z.number().min(0) })).max(999) }), z.object({ partnerId: z.number().int(), plant: z.string().max(17).optional() })]),
@@ -161,7 +161,7 @@ export function workRoutes(r: Router): void {
   r.get('/api/invoices', 'viewer', ({ ctx, query }) => {
     const where = ['1 = 1']; const p: (string | number)[] = [];
     if (query.direction) { where.push('i.direction = ?'); p.push(query.direction); }
-    if (query.q) { where.push('(i.invoice_no LIKE ? OR i.data LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
+    if (query.q) { where.push('(i.invoice_no LIKE ? OR CAST(i.data AS TEXT) LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
     return ctx.db.all<InvoiceJoin>(`${invoiceSql} WHERE ${where.join(' AND ')} ORDER BY i.status = 'draft' DESC, i.id DESC LIMIT 300`, ...p).map(invoiceItem);
   });
   r.post('/api/invoices', 'operator', z.object({ shipmentIds: z.array(z.number().int()).min(1).max(500) }), ({ ctx, actor, body }) => ({ id: createInvoice(ctx, actor, body.shipmentIds) }));

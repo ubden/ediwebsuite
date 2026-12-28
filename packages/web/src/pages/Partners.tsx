@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { useApi, useRole } from '../api.ts';
 import { collator, t } from '../i18n.ts';
 import type { ConnectionState, Partner, Stored } from '../types.ts';
-import { Badge, Card, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
+import { Badge, Card, cards, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
 import { ConnectionBadge } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
@@ -19,7 +19,7 @@ export function PartnersPage() {
         <Card><Empty icon={Building2} title={t('İlk ortağınızı ekleyin|Add your first partner|Legen Sie Ihren ersten Partner an')} action={add}>{t('Bir ön ayarla ya da müşterinizin gönderdiği bir çağrı dosyasıyla başlayabilirsiniz.|Start with a preset or with a call-off file your customer has sent.|Beginnen Sie mit einer Vorlage oder einer Abrufdatei Ihres Kunden.')}</Empty></Card>
       ) : (<>
         <div className="mb-3"><SearchBox value={get('q')} onChange={(v) => set({ q: v })} /></div>
-        <Card flush><table className="table rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Rol|Role|Rolle')}</th><th>{t('Numarası|Its number|Nummer')}</th><th>{t('Bizim numaramız|Our number there|Unsere Nummer dort')}</th><th>{t('Sevk bildirimi|Despatch advice|Lieferavis')}</th><th>{t('Fatura|Invoice|Rechnung')}</th><th>{t('Bağlantı|Connection|Verbindung')}</th></tr></thead>
+        <Card flush><table ref={cards} className="table cards rows-link"><thead><tr><th>{t('Ad|Name|Name')}</th><th>{t('Rol|Role|Rolle')}</th><th>{t('Numarası|Its number|Nummer')}</th><th>{t('Bizim numaramız|Our number there|Unsere Nummer dort')}</th><th>{t('Sevk bildirimi|Despatch advice|Lieferavis')}</th><th>{t('Fatura|Invoice|Rechnung')}</th><th>{t('Bağlantı|Connection|Verbindung')}</th></tr></thead>
           <tbody>{all.filter((p) => !q || [p.data.name, p.data.city, p.data.customerId, p.data.supplierNo, p.data.duns, ...(p.data.ediIds ?? [])].join(' ').toLocaleLowerCase('tr').includes(q)).sort((a, b) => collator().compare(a.data.name, b.data.name)).map((p) => {
             const c = lines?.find((x) => x.id === p.data.connectionId);
             return (

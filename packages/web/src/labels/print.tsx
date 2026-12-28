@@ -1,8 +1,10 @@
-import { Download, Printer as PrinterIcon } from 'lucide-react';
+import { Download, FileText, Printer as PrinterIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ApiError } from '../api.ts';
 import { request, refresh, useAction, useApi } from '../api.ts';
 import { t } from '../i18n.ts';
+import { isHandheld } from '../pwa.ts';
+import { save, share } from '../save.ts';
 import { Button, Choice, Dialog, Notice, Spinner, TextInput } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
 
@@ -10,24 +12,30 @@ export interface PrintJob { shipmentId?: number; serials?: string[]; items?: { t
 type Target = 'pdf' | 'zpl' | 'printer';
 interface Printer { name: string; dpi: string }
 
-/** `url` is an address of the server or a file made here. */
-export function PdfDialog({ url, title, onClose, name }: { url: string | undefined; title: string; onClose: () => void; name: string }) {
-  const [file, setFile] = useState<string>(); const [problem, setProblem] = useState<ApiError>(); const made = url?.startsWith('blob:'); const shown = made ? url : file;
+/** `from` is an address of the server or a file made here. */
+export function PdfDialog({ from, title, onClose, name }: { from: string | Blob | undefined; title: string; onClose: () => void; name: string }) {
+  const [file, setFile] = useState<{ blob: Blob; url: string }>(); const [problem, setProblem] = useState<ApiError>();
   // Fetched like everything else, so that a problem is a sentence and not raw data in the frame.
   useEffect(() => {
-    if (!url || made) return;
-    let own: string | undefined; let gone = false;
-    request(url).then((r) => r.blob()).then((b) => { if (!gone) setFile((own = URL.createObjectURL(b))); }).catch((e: ApiError) => { if (!gone) setProblem(e); });
-    return () => { gone = true; if (own) URL.revokeObjectURL(own); setFile(undefined); setProblem(undefined); };
-  }, [url]);
-  return <Dialog wide open={url !== undefined} onClose={onClose} title={title} footer={<><a href={shown} download={name} className="contents"><Button icon={Download} disabled={!shown}>{t('İndir|Download|Herunterladen')}</Button></a><Button look="primary" onClick={onClose}>{t('Kapat|Close|Schließen')}</Button></>}>{shown ? <iframe title={title} src={shown} className="h-[68vh] w-full rounded border border-line-strong" /> : problem ? <Notice tone="err">{t(problem.text)}</Notice> : <Spinner />}</Dialog>;
+    if (!from) return;
+    let url: string | undefined; let gone = false; const show = (blob: Blob): void => { if (!gone) setFile({ blob, url: (url = URL.createObjectURL(blob)) }); };
+    if (from instanceof Blob) show(from); else request(from).then((r) => r.blob()).then(show).catch((e: ApiError) => { if (!gone) setProblem(e); });
+    return () => { gone = true; if (url) URL.revokeObjectURL(url); setFile(undefined); setProblem(undefined); };
+  }, [from]);
+  return (
+    <Dialog wide={!isHandheld} open={from !== undefined} onClose={onClose} title={title} footer={<>{!isHandheld && <Button icon={Download} disabled={!file} onClick={() => save(name, file!.blob)}>{t('İndir|Download|Herunterladen')}</Button>}<Button look={isHandheld ? 'secondary' : 'primary'} onClick={onClose}>{t('Kapat|Close|Schließen')}</Button></>}>
+      {problem ? <Notice tone="err">{t(problem.text)}</Notice> : !file ? <Spinner />
+        // Phones show nothing of a PDF in a frame, or only its first page.
+        : isHandheld ? <Button look="primary" icon={FileText} className="w-full" onClick={() => void share(name, file.blob)}>{t('Aç, yazdır ya da paylaş|Open, print or share|Öffnen, drucken oder teilen')}</Button>
+        : <iframe title={title} src={file.url} className="h-[68vh] w-full rounded border border-line-strong" />}
+    </Dialog>
+  );
 }
 
 export function PrintDialog({ job, onClose }: { job: PrintJob | undefined; onClose: () => void }) {
   const printers = useApi<Printer[]>(job && '/api/labels/printers').data ?? [];
   const [target, setTarget] = useState<Target>(() => (localStorage.getItem('print-target') as Target | null) ?? 'pdf'); const [printer, setPrinter] = useState(() => localStorage.getItem('printer') ?? ''); const [dpi, setDpi] = useState('203'); const [single, setSingle] = useState(() => localStorage.getItem('print-single') === '1'); const [skip, setSkip] = useState('0');
-  const [pdf, setPdf] = useState<string>();
-  useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf); }, [pdf]);
+  const [pdf, setPdf] = useState<Blob>();
   const chosen = printers.find((p) => p.name === printer) ?? printers[0]; const way: Target = target === 'printer' && printers.length === 0 ? 'pdf' : target;
   const run = useAction(async () => {
     const { count: _, ...what } = job!;
@@ -36,11 +44,11 @@ export function PrintDialog({ job, onClose }: { job: PrintJob | undefined; onClo
   }, { then: ({ blob, name }) => {
     localStorage.setItem('print-target', way); if (chosen) localStorage.setItem('printer', chosen.name); localStorage.setItem('print-single', single ? '1' : '0');
     void refresh('/api/labels', '/api/shipments', '/api/today');
-    if (way === 'pdf') { setPdf(URL.createObjectURL(blob)); return; }
-    if (way === 'zpl') { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); } else toast(t('{n} etiket yazıcıya gönderildi.|{n} {n?label was:labels were} sent to the printer.|{n} {n?Etikett wurde:Etiketten wurden} an den Drucker gesendet.', { n: job!.count }));
+    if (way === 'pdf') { setPdf(blob); return; }
+    if (way === 'zpl') { save(name, blob); } else toast(t('{n} etiket yazıcıya gönderildi.|{n} {n?label was:labels were} sent to the printer.|{n} {n?Etikett wurde:Etiketten wurden} an den Drucker gesendet.', { n: job!.count }));
     onClose();
   } });
-  if (pdf) return <PdfDialog url={pdf} name="labels.pdf" title={t('Etiketler|Labels|Etiketten')} onClose={() => { setPdf(undefined); onClose(); }} />;
+  if (pdf) return <PdfDialog from={pdf} name="labels.pdf" title={t('Etiketler|Labels|Etiketten')} onClose={() => { setPdf(undefined); onClose(); }} />;
   return (
     <Dialog open={job !== undefined} onClose={onClose} title={t('{n} etiket bas|Print {n} {n?label:labels}|{n} {n?Etikett:Etiketten} drucken', { n: job?.count ?? 0 })} footer={<><Button onClick={onClose}>{t('Vazgeç|Cancel|Abbrechen')}</Button><Button look="primary" icon={PrinterIcon} busy={run.isPending} onClick={() => run.mutate()}>{way === 'pdf' ? t('PDF oluştur|Create PDF|PDF erstellen') : way === 'zpl' ? t('ZPL indir|Download ZPL|ZPL herunterladen') : t('Yazdır|Print|Drucken')}</Button></>}>
       <div className="flex flex-col gap-4">
