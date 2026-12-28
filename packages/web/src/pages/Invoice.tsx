@@ -7,10 +7,11 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, useAction, useApi, useRole } from '../api.ts';
 import { date, money, num, price, t } from '../i18n.ts';
 import type { InvoiceDetail } from '../types.ts';
-import { InvoiceView, Totals, invoiceTypes } from '../ui/Business.tsx';
+import { InvoiceView, Totals } from '../ui/Business.tsx';
 import { Badge, Button, Card, Confirm, Dialog, Issues, LinkButton, Load, Menu, Notice, Page, SaveBar, TypePlate } from '../ui/kit.tsx';
 import type { Tone } from '../ui/kit.tsx';
-import { InvoiceState, MessageState, unitName } from '../ui/status.tsx';
+import { PaymentSummary } from '../ui/Reports.tsx';
+import { InvoiceState, invoiceTypes, MessageState, unitName } from '../ui/status.tsx';
 import { EdiDialog, In } from './Shipment.tsx';
 
 const categories: [string, string][] = [['S', 'Vergili|Standard rate|Steuerpflichtig'], ['G', 'İhracat|Export|Ausfuhr'], ['K', 'AB içi teslim|Intra-community supply|Innergemeinschaftliche Lieferung'], ['E', 'Muaf|Exempt|Steuerfrei'], ['Z', 'Sıfır oran|Zero rate|Nullsatz'], ['AE', 'Ters vergilendirme|Reverse charge|Reverse Charge'], ['O', 'Vergi kapsamı dışı|Outside scope|Nicht steuerbar']];
@@ -88,6 +89,7 @@ function Loaded({ d }: { d: InvoiceDetail }) {
         </div>
         <aside className="flex flex-col gap-5">
           {(draft || d.direction === 'in') && <Card title={d.direction === 'in' ? t('Hesap kontrolü|Calculation check|Rechnerische Prüfung') : t('Göndermeden önce kontrol|Check before sending|Prüfung vor dem Versand')} className={clsx(!dirty && errors > 0 && 'border-err')}>{dirty ? <p className="text-muted">{t('Kaydettiğinizde yeniden kontrol edilir.|It is checked again when you save.|Nach dem Speichern wird erneut geprüft.')}</p> : d.issues.length === 0 ? <Notice tone="ok">{t('Her şey tamam.|Everything is in order.|Alles in Ordnung.')}</Notice> : <Issues list={d.issues} />}</Card>}
+          {d.payment && <Card title={t('Ödeme|Payment|Zahlung')}><PaymentSummary p={d.payment} gross={d.gross} currency={d.currency} /></Card>}
           {d.direction === 'out' && <Card title={t('Fatura mesajı|Invoice message|Rechnungsnachricht')}>
             {noFormat ? <><p className="mb-3">{t('Bu müşteri için fatura mesajı seçilmemiş.|No invoice message is set for this customer.|Für diesen Kunden ist keine Rechnungsnachricht eingestellt.')}</p>{d.partnerId && <LinkButton to={`/partners/${d.partnerId}`}>{t('Ortak ayarını aç|Open partner settings|Partnereinstellung öffnen')}</LinkButton>}</>
               : <><p className="flex flex-wrap items-center gap-2"><TypePlate>{d.invoiceFormat.startsWith('x12') ? '810' : 'INVOIC'}</TypePlate>{d.invoiceFormat.startsWith('x12') ? 'ANSI X12' : `D.${d.invoiceFormat.slice(7)}`}{d.messageStatus && <MessageState status={d.messageStatus} />}</p><div className="mt-3">{d.messageId ? <LinkButton icon={Eye} to={`/messages/${d.messageId}`}>{t('Mesajı aç|Open message|Nachricht öffnen')}</LinkButton> : <Button icon={Eye} disabled={dirty} onClick={() => setPreview(true)}>{t('Mesajı önizle|Preview message|Nachricht ansehen')}</Button>}</div></>}

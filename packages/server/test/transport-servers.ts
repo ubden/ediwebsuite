@@ -66,7 +66,11 @@ export interface SftpTest {
   close(): Promise<void>;
 }
 const code = ssh2.utils.sftp.STATUS_CODE;
-export const newKey = (type: 'ed25519' | 'rsa' | 'ecdsa'): { private: string; public: string } => (type === 'rsa' ? ssh2.utils.generateKeyPairSync('rsa', { bits: 2048 }) : type === 'ecdsa' ? ssh2.utils.generateKeyPairSync('ecdsa', { bits: 256 }) : ssh2.utils.generateKeyPairSync('ed25519'));
+const makeKey = (type: 'ed25519' | 'rsa' | 'ecdsa'): { private: string; public: string } => (type === 'rsa' ? ssh2.utils.generateKeyPairSync('rsa', { bits: 2048 }) : type === 'ecdsa' ? ssh2.utils.generateKeyPairSync('ecdsa', { bits: 256 }) : ssh2.utils.generateKeyPairSync('ed25519'));
+/** ssh2 drops leading zero bytes of an Ed25519 key, so about 1 in 256 of the keys it makes cannot be read. Only the tests make keys with it. */
+export function newKey(type: 'ed25519' | 'rsa' | 'ecdsa'): { private: string; public: string } {
+  for (;;) { const k = makeKey(type); if (!(ssh2.utils.parseKey(k.public) instanceof Error) && !(ssh2.utils.parseKey(k.private) instanceof Error)) return k; }
+}
 const blob = (key: string): Buffer => { const k = ssh2.utils.parseKey(key); if (k instanceof Error) throw k; return (Array.isArray(k) ? k[0]! : k).getPublicSSH(); };
 
 export async function sftpServer(hostKeys: ('ed25519' | 'rsa' | 'ecdsa')[] = ['ed25519'], port = 0): Promise<SftpTest> {

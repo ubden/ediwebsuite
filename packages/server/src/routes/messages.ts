@@ -8,6 +8,8 @@ import { rowOf } from '../master.ts';
 import { messageBytes, messageRow, readOptions, receiveFile, reprocess, sendAgain } from '../messages.ts';
 import type { MessageReceipt, MessageRow } from '../messages.ts';
 import type { JobRow } from '../transport/driver.ts';
+import { reportsOf } from '../reports.ts';
+import type { OrderHistory, ReportLink } from '../reports.ts';
 import { UserError } from '../texts.ts';
 import { failure } from './connections.ts';
 import type { Failure } from './connections.ts';
@@ -19,7 +21,7 @@ export interface MessageListItem {
 }
 export interface MessageDetail extends MessageListItem {
   charset: string | null; interchangeRef: string | null; sender: string | null; recipient: string | null; issues: Issue[]; receipts: MessageReceipt[]; relatedId: number | null;
-  documents: { id: number; type: string; ref: string | null; kind: string; data: unknown }[]; readOptions: object; links: { kind: 'shipment' | 'invoice' | 'call-off' | 'message'; id: number; text: string }[];
+  documents: { id: number; type: string; ref: string | null; kind: string; data: unknown }[]; readOptions: object; links: ReportLink[]; /** For orders and their changes. */ orders: OrderHistory[];
   job: { status: string; attempts: number; runAt: string; error: Failure | null } | null;
 }
 const listed = `SELECT m.*, p.name AS partner_name, c.name AS connection_name FROM messages m LEFT JOIN partners p ON p.id = m.partner_id LEFT JOIN connections c ON c.id = m.connection_id`;
@@ -51,7 +53,9 @@ export function messageRoutes(r: Router): void {
   r.get('/api/messages/:id', 'viewer', ({ ctx, params, user }) => {
     const id = idOf(params.id); const m = messageRow(ctx, id);
     if (m.direction === 'in' && m.read_at === null && user) { ctx.db.update('messages', id, { read_at: stamp(ctx) }); ctx.bus.emit('live', { type: 'message', id }); }
+    const reports = reportsOf(ctx, id);
     const links: MessageDetail['links'] = [
+      ...reports.links,
       ...ctx.db.all<{ id: number; t: string }>('SELECT id, shipment_no AS t FROM shipments WHERE message_id = ?', id).map((x) => ({ kind: 'shipment' as const, id: x.id, text: x.t })),
       ...ctx.db.all<{ id: number; t: string }>('SELECT id, invoice_no AS t FROM invoices WHERE message_id = ?', id).map((x) => ({ kind: 'invoice' as const, id: x.id, text: x.t })),
       ...ctx.db.all<{ id: number; t: string }>('SELECT i.id, i.customer_part AS t FROM call_off_items i JOIN call_offs c ON c.id = i.call_off_id WHERE c.message_id = ? ORDER BY i.id LIMIT 200', id).map((x) => ({ kind: 'call-off' as const, id: x.id, text: x.t })),
@@ -59,7 +63,7 @@ export function messageRoutes(r: Router): void {
     ];
     const job = ctx.db.get<JobRow>("SELECT * FROM jobs WHERE message_id = ? AND kind = 'send' ORDER BY id DESC LIMIT 1", id);
     return {
-      ...listItem(ctx, id), charset: m.charset, interchangeRef: m.interchange_ref, sender: m.sender, recipient: m.recipient, issues: JSON.parse(m.issues), receipts: JSON.parse(m.receipts), relatedId: m.related_id, links,
+      ...listItem(ctx, id), charset: m.charset, interchangeRef: m.interchange_ref, sender: m.sender, recipient: m.recipient, issues: JSON.parse(m.issues), receipts: JSON.parse(m.receipts), relatedId: m.related_id, links, orders: reports.orders,
       documents: ctx.db.all<{ id: number; type: string; ref: string | null; kind: string; data: string }>('SELECT id, type, ref, kind, data FROM documents WHERE message_id = ? ORDER BY seq, id', id).map((d) => ({ ...d, data: JSON.parse(d.data) as unknown })),
       readOptions: { ...readOptions(rowOf(ctx, 'partners', m.partner_id ?? undefined)?.data), ...(m.charset && m.direction === 'out' ? { charset: m.charset } : {}) },
       job: job ? { status: job.status, attempts: job.attempts, runAt: job.run_at, error: failure(job.last_error) } : null,

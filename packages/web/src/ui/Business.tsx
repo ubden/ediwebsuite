@@ -1,14 +1,15 @@
-/** A message as a person in logistics reads it: call-off, shipment or invoice. */
-import type { BusinessDocument, Demand, DemandSchedule, HandlingUnit, Invoice, Party, ScheduleItem, Shipment } from '@webedi/core';
+/** A message as a person in logistics reads it: call-off, shipment, invoice, and what partners report. */
+import type { BusinessDocument, Demand, DemandSchedule, HandlingUnit, Invoice, ScheduleItem, Shipment } from '@webedi/core';
 import clsx from 'clsx';
 import { Box, Boxes, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { date, money, num, t } from '../i18n.ts';
 import { Badge, Button, Cells } from './kit.tsx';
-import { demandNames, packNames, scopeNames, unitName } from './status.tsx';
+import type { OrderHistory, ReportLink } from '../types.ts';
+import { OrderView, RemittanceView, StatusView, StockView } from './Reports.tsx';
+import { demandNames, invoiceTypes, packNames, partyText, scopeNames, unitName } from './status.tsx';
 
-export const partyText = (p: Party): string => [p.name, p.id && p.id !== p.name ? p.id : undefined].filter(Boolean).join(' · ') || (p.duns ?? '–');
 export const when = (d: Pick<Demand, 'from' | 'to' | 'period' | 'time'>): string => {
   if (!d.from) return t('tarih yok|no date|ohne Datum');
   if (d.period === 'week' || d.period === 'month' || d.period === 'range') return d.to && d.to !== d.from ? `${date(d.from, { year: false })} – ${date(d.to)}` : date(d.from);
@@ -101,7 +102,6 @@ export function ShipmentView({ s }: { s: Shipment }) {
     </div>
   );
 }
-export const invoiceTypes: Record<string, string> = { 380: 'Fatura|Invoice|Rechnung', 381: 'Alacak dekontu|Credit note|Gutschrift', 383: 'Borç dekontu|Debit note|Belastungsanzeige', 389: 'Müşterinin kestiği fatura|Self-billed invoice|Gutschriftverfahren', 384: 'Düzeltme faturası|Corrected invoice|Korrekturrechnung' };
 export function InvoiceView({ i }: { i: Invoice }) {
   return (
     <div className="flex flex-col gap-4">
@@ -120,6 +120,16 @@ export const Totals = ({ i }: { i: Pick<Invoice, 'net' | 'taxes' | 'gross' | 'cu
     <dt className="border-t border-line-strong pt-1 font-semibold">{t('Toplam|Total|Gesamt')}</dt><dd className="border-t border-line-strong pt-1 text-right font-semibold">{money(i.gross, i.currency)}</dd>
   </dl>
 );
-export function BusinessView({ doc, link }: { doc: BusinessDocument; link?: (part: string) => string | undefined }) {
-  return doc.kind === 'schedule' ? <ScheduleView s={doc} link={link} /> : doc.kind === 'shipment' ? <ShipmentView s={doc} /> : <InvoiceView i={doc} />;
+/** What the program knows about a stored message: pages of its parts, records that belong to it, and the orders before it. */
+export interface Known { link?: (part: string) => string | undefined; links?: readonly ReportLink[]; orders?: readonly OrderHistory[] }
+export function BusinessView({ doc, known = {} }: { doc: BusinessDocument; known?: Known }) {
+  switch (doc.kind) {
+    case 'schedule': return <ScheduleView s={doc} link={known.link} />;
+    case 'shipment': return <ShipmentView s={doc} />;
+    case 'invoice': return <InvoiceView i={doc} />;
+    case 'stock': return <StockView s={doc} link={known.link} />;
+    case 'status': return <StatusView s={doc} />;
+    case 'remittance': return <RemittanceView r={doc} {...(known.links ? { links: known.links } : {})} />;
+    case 'order': return <OrderView o={doc} history={known.orders?.find((h) => h.orderNo === doc.orderNo)} />;
+  }
 }

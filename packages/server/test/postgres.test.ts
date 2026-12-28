@@ -83,8 +83,8 @@ describe.runIf(onPostgres)('the database', () => {
     const c = new pg.Client(url); await c.connect(); await c.query('UPDATE webedi.schema_version SET version = $1', [migrations().at(-1)!.version]); await c.end(); db = await openPostgres(url, quiet);
   });
   it('writes a copy before a new version changes the tables', async () => {
-    const before = join(dir, 'before.db'); db.run('DROP TABLE transfers'); db.run('UPDATE schema_version SET version = 1'); const rows = db.all('SELECT * FROM partners ORDER BY id'); db.close();
-    db = await openPostgres(url, { ...quiet, before }); expect(db.version).toBe(migrations().at(-1)!.version); expect(db.all('SELECT * FROM transfers')).toEqual([]);
+    const before = join(dir, 'before.db'); for (const t of ['report_numbers', 'reports', 'transfers']) db.run(`DROP TABLE ${t}`); db.run('UPDATE schema_version SET version = 1'); const rows = db.all('SELECT * FROM partners ORDER BY id'); db.close();
+    db = await openPostgres(url, { ...quiet, before }); expect(db.version).toBe(migrations().at(-1)!.version); for (const t of ['transfers', 'reports']) expect(db.all(`SELECT * FROM ${t}`)).toEqual([]);
     const copy = new SqliteDb(before, 1); expect(copy.version).toBe(1); expect(copy.all('SELECT * FROM partners ORDER BY id')).toEqual(rows); copy.close();
   });
   it('says what is wrong with the address', async () => {

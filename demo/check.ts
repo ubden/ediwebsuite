@@ -29,7 +29,8 @@ try {
   assert.equal(await refused(401, '/api/today'), 'signed-out');
   const made = await json<{ demoFailed: boolean; version: string }>('/api/setup', 'POST', { user: { login: 'demo', name: 'Demo', password: 'webedi-demo', lang: 'en' }, company: { name: 'Demo', city: 'Bursa', country: 'TR', vatId: 'TR1234567890' }, demo: true });
   assert.equal(made.demoFailed, false); assert.match(made.version, /^\d+\.\d+\.\d+$/);
-  assert.equal((await json<{ items: unknown[] }>('/api/messages')).items.length, 5);
+  assert.equal((await json<{ items: unknown[] }>('/api/messages')).items.length, 7);
+  const [truck] = await json<{ id: number }[]>('/api/shipments'); assert.equal((await json<{ events: unknown[] }>(`/api/shipments/${truck!.id}`)).events.length, 3);
 
   const form = new FormData(); form.append('file', new File([readFileSync(new URL('../samples/edifact/delfor-d04a.edi', import.meta.url))], 'çağrı.edi'));
   const [taken] = await json<{ id: number; fileName: string }[]>('/api/messages', 'POST', form); assert.equal(taken!.fileName, 'çağrı.edi');

@@ -6,7 +6,7 @@ import { elements as elementDefs } from './elements.ts';
 import { segments as segmentDefs } from './segments.ts';
 import { parseEdifact, val } from './syntax.ts';
 import type { EdiMessage, Interchange, Segment, Separators } from './syntax.ts';
-import { findTree } from './trees.ts';
+import { findTree, rank } from './trees.ts';
 import type { GroupNode, MessageTree, TreeNode } from './trees.ts';
 
 /** A segment group in a message. The message itself is the root group. */
@@ -139,8 +139,19 @@ export function ediNumber(raw: string | undefined): number | undefined {
 
 const showPeriod = (p: EdiPeriod): string => `${p.from}${p.to === p.from ? '' : ` / ${p.to}`}${p.time ? ` ${p.time}` : ''}`;
 
+/**
+ * D.99A gave the status event (9011, text 9010) the numbers 4405 and 4404 and other code meanings. Transport senders went on
+ * using the old numbers, which are also those of UN/CEFACT recommendation 24. So the list is used for older messages and for
+ * IFTSTA, and never when the sender names an own code list.
+ */
+export interface StatusRule { newer: boolean; transport: boolean }
+export const statusRule = (type: string, release: string): StatusRule => { const newer = rank(release) >= rank('99A'); return { newer, transport: !newer || type === 'IFTSTA' }; };
+const publicList = (components: string[], c: number): boolean => { const agency = components[c + 2] ?? ''; return agency === '' ? (components[c + 1] ?? '') === '' : ['6', '9'].includes(agency); };
+/** Meaning of a transport status or of its reason (first component of C555 or C556), unless the sender uses an own list. */
+export const statusMeaning = (element: '9011' | '9013', components: string[], rule: StatusRule): L10n | undefined => (rule.transport && publicList(components, 0) ? ediCodes[element]?.[(components[0] ?? '').trim()] : undefined);
+
 /** Checks one segment and explains it. */
-export function explainSegment(s: Segment, issues: Issue[] | undefined, weekRule: WeekRule = 'iso'): ExplainedField[] {
+export function explainSegment(s: Segment, issues: Issue[] | undefined, weekRule: WeekRule = 'iso', status?: StatusRule): ExplainedField[] {
   const def = segmentDefs[s.tag];
   const fields: ExplainedField[] = [];
   const warn = (code: string, field: string, params: Record<string, string | number>): void => {
@@ -153,11 +164,12 @@ export function explainSegment(s: Segment, issues: Issue[] | undefined, weekRule
     if (layout && components.length > layout.length) warn('edi.too-many-components', String(i + 1), { max: layout.length, dec: 16 });
     components.forEach((raw, c) => {
       if (raw === '') return;
-      const code = layout?.[c];
+      const listed = layout?.[c];
+      const code = status?.newer && listed === '9011' ? '4405' : status?.newer && listed === '9010' ? '4404' : listed;
       const element = code ? elementDefs[code] : undefined;
       const field: ExplainedField = { key: `${String(i + 1).padStart(2, '0')}${components.length > 1 || (layout?.length ?? 1) > 1 ? `.${c + 1}` : ''}${suffix}`, label: element?.label ?? l(`${i + 1}.${c + 1}`), raw };
       if (code) field.key += ` ${code}`;
-      const meaning = code ? ediCodes[code]?.[raw.trim()] : undefined;
+      const meaning = listed === '9011' || listed === '9013' ? statusMeaning(listed, components, status ?? { newer: false, transport: true }) : code ? ediCodes[code]?.[raw.trim()] : undefined;
       if (meaning) field.meaning = meaning;
       if (element) {
         const size = element.numeric ? raw.replace(/[-.,]/g, '').length : raw.length;
@@ -200,18 +212,21 @@ export interface EdifactResult {
 export function readEdifact(text: string, options: { weekRule?: WeekRule; explain?: boolean } = {}): EdifactResult {
   const { interchanges, issues, segments } = parseEdifact(text);
   const places = new Map<number, { depth: number; path: string }>();
+  const rules = new Map<number, StatusRule>();
   const messages = interchanges.flatMap((interchange) => interchange.messages.map((message) => {
+    const rule = statusRule(message.type, message.release);
+    for (const s of message.segments) if (s.tag === 'STS') rules.set(s.no, rule);
     const placed = placeSegments(message, issues);
     for (const [no, p] of placed.depth) places.set(no, p);
     return { interchange, message, root: placed.root, tree: placed.tree };
   }));
   const lines: ExplainedLine[] = segments.map((s) => {
-    const fields = explainSegment(s, issues, options.weekRule);
+    const fields = explainSegment(s, issues, options.weekRule, rules.get(s.no));
     const p = places.get(s.no);
     const def = segmentDefs[s.tag];
     const envelope = ['UNB', 'UNZ', 'UNG', 'UNE'].includes(s.tag);
     return {
-      line: s.no, tag: s.tag, title: titleOf(s, def?.title ?? l('Bilinmeyen segment|Unknown segment|Unbekanntes Segment')), raw: s.raw, fields,
+      line: s.no, tag: s.tag, title: titleOf(s, rules.get(s.no), def?.title ?? l('Bilinmeyen segment|Unknown segment|Unbekanntes Segment')), raw: s.raw, fields,
       depth: envelope ? 0 : 1 + (p?.depth ?? 0), ...(p?.path ? { group: p.path } : {}),
     };
   });
@@ -220,13 +235,18 @@ export function readEdifact(text: string, options: { weekRule?: WeekRule; explai
 }
 
 /** 'Date: document date' says more than 'Date'. */
-function titleOf(s: Segment, title: L10n): L10n {
+function titleOf(s: Segment, status: StatusRule | undefined, title: L10n): L10n {
   const first = segmentDefs[s.tag]?.layout[0]?.[0];
   const withQualifier = ['DTM', 'NAD', 'LOC', 'RFF', 'QTY', 'MOA', 'SCC', 'MEA', 'ALC', 'PRI', 'CNT'];
+  if (s.tag === 'STS') {
+    // The words of the sender say more than the code.
+    const text = val(s, 2, 4); const code = text ? { tr: text, en: text, de: text } : status && statusMeaning('9011', s.elements[1] ?? [], status);
+    return code ? named(title, code) : title;
+  }
   if (!first || !withQualifier.includes(s.tag)) return title;
   const code = s.tag === 'MEA' ? ediCodes['6313']?.[val(s, 2, 1)] : ediCodes[first]?.[val(s, 1, 1)];
-  if (!code) return title;
-  return { tr: `${title.tr}: ${textOf(code, 'tr')}`, en: `${title.en}: ${textOf(code, 'en')}`, de: `${title.de}: ${textOf(code, 'de')}` };
+  return code ? named(title, code) : title;
 }
+const named = (title: L10n, name: L10n): L10n => ({ tr: `${title.tr}: ${textOf(name, 'tr')}`, en: `${title.en}: ${textOf(name, 'en')}`, de: `${title.de}: ${textOf(name, 'de')}` });
 
 export type { Separators };

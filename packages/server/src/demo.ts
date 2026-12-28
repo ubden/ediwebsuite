@@ -1,10 +1,10 @@
 /** An invented company with invented customers. Everything goes through the same code as real files. */
 import { encodeText, scheduleToDelfor, scheduleToVda4905, writeEdifact, writeVda } from '@webedi/core';
-import type { Demand, DemandSchedule, ScheduleItem } from '@webedi/core';
+import type { Demand, DemandSchedule, ScheduleItem, SegmentInput, Shipment } from '@webedi/core';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { correctShipped, openPositions } from './callOffs.ts';
-import { getSetting, setSetting, system } from './context.ts';
+import { getSetting, localNow, setSetting, system } from './context.ts';
 import type { Company, Ctx } from './context.ts';
 import { saveRow } from './master.ts';
 import { receiveFile } from './messages.ts';
@@ -14,14 +14,14 @@ const iso = (d: Date): string => d.toISOString().slice(0, 10);
 const plus = (day: string, days: number): string => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return iso(d); };
 const workday = (day: string): boolean => ![0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay());
 
-/** Call-offs, two customers, parts with packing instructions and one shipment on its way. */
+/** Call-offs, two customers, parts with packing instructions, one shipment on its way with the reports of its carrier, and a stock report. */
 export function loadDemo(ctx: Ctx): void {
   const own = getSetting<Company>(ctx, 'company');
   // Label numbers need a company ID. This one is a sample and not registered.
   if (!own.duns && !own.labelCompanyId) setSetting(ctx, 'company', { ...own, duns: '999999999', ediId: own.ediId ?? 'DEMO-SUPPLIER' });
   const box = join(ctx.dataDir, 'demo'); for (const d of ['in', 'out']) mkdirSync(join(box, d), { recursive: true });
   const connection = saveRow(ctx, system, 'connections', undefined, { kind: 'folder', name: 'Demo', active: true, inDir: join(box, 'in'), outDir: join(box, 'out'), afterRead: 'move' }).id;
-  const carrier = saveRow(ctx, system, 'partners', undefined, { name: 'Demo Lojistik', role: 'carrier', customerId: 'DLOG', country: 'TR', active: true }).id;
+  const carrier = saveRow(ctx, system, 'partners', undefined, { name: 'Demo Lojistik', role: 'carrier', customerId: 'DLOG', ediIds: ['DLOG'], country: 'TR', active: true, connectionId: connection }).id;
   const north = saveRow(ctx, system, 'partners', undefined, {
     name: 'Beispiel Automobilwerke (Demo)', role: 'customer', active: true, street: 'Musterallee 1', zip: '12345', city: 'Musterstadt', country: 'DE', customerId: '100200300', supplierNo: '700800900', ediIds: ['100200300'],
     asnFormat: '4913', invoiceFormat: 'invoic-07A', partnerEdiId: 'O0013BEISPIEL', connectionId: connection, boxTemplate: 'otl3-klt', palletTemplate: 'vda4902-a5', test: true, firmDays: 14,
@@ -97,4 +97,25 @@ export function loadDemo(ctx: Ctx): void {
   const soon = plus(iso(now), 6);
   send(ctx, 'north', 42, (p, d, q) => (p === '4711000815A' && d > soon ? q * 1.25 : p === '8W0 145 299 C' && d <= soon ? q * 0.5 : q), arrived);
   send(ctx, 'south', 18, (p, _d, q) => (p === 'SM-90377-A' ? q * 1.5 : q), arrived);
+
+  /** A report as a partner writes it. Times are those of the computer, as everywhere in the program. */
+  const report = (type: string, release: string, from: string, qualifier: string, no: number, segments: SegmentInput[]): void => {
+    const at = localNow(ctx); const { text } = writeEdifact({ sender: { id: from, qualifier }, recipient: { id: own.ediId ?? 'DEMO-SUPPLIER' }, ...at, ref: String(no), charset: 'UNOC', lineBreaks: true, una: true, test: true }, [{ type, release, segments }]);
+    receiveFile(ctx, system, { bytes: encodeText(text, 'iso-8859-1').bytes, fileName: `${type}_${no}.edi`, source: 'demo' });
+  };
+  const time = (code: string, hours: number): SegmentInput => { const at = localNow({ ...ctx, now: () => new Date(now.getTime() + hours * 3_600_000) }); return ['DTM', [code, `${at.date}${at.time}`.replace(/\D/g, ''), '203']]; };
+  const place = (role: string, id: string, name: string): SegmentInput => ['LOC', role, [id, undefined, undefined, name]];
+  const stock = (no: number, part: string, supplierPart: string, rows: [type: string, quantity: number, before?: number][]): SegmentInput[] => [
+    ['LIN', String(no), undefined, [part, 'IN']], ['PIA', '1', [supplierPart, 'SA']],
+    ...rows.flatMap(([type, quantity, before]): SegmentInput[] => [['INV', undefined, type, undefined, '1'], ['QTY', ['145', quantity, 'PCE']], ...(before === undefined ? [] : [['QTY', ['18', before, 'PCE']] as const]), ['LOC', '18', ['DOCK4', undefined, '92']], time('179', -3)]),
+  ];
+  report('INVRPT', '13A', 'SAMPLEMOTORS', 'ZZ', 611, [['BGM', '35', '611', '9'], time('137', -3), ['NAD', 'BY', ['SAMPLE', undefined, '92'], undefined, 'SAMPLE MOTORS'], ['NAD', 'SE', ['S4711', undefined, '92']],
+    ...stock(1, 'SM-90210-B', 'CL-010', [['1', 3400, 4400]]), ...stock(2, 'SM-90377-A', 'PN-335', [['1', 5200, 7200], ['5', 500]])]);
+  for (const s of ctx.db.all<{ data: string }>("SELECT data FROM shipments WHERE status = 'sent' ORDER BY id").map((r) => JSON.parse(r.data) as Shipment)) {
+    const refs: SegmentInput[] = [['RFF', ['SRN', s.shipmentNo]], ...[...new Set(s.items.map((i) => i.deliveryNoteNo))].map((n): SegmentInput => ['RFF', ['AAU', n]])]; const truck: SegmentInput = ['TDT', '20', undefined, '30', undefined, ['DLOG', undefined, '92', 'DEMO LOJISTIK'], undefined, undefined, [undefined, undefined, undefined, s.truckPlate]];
+    report('IFTSTA', '01B', 'DLOG', 'ZZ', 9001, [['BGM', '23', '9001', '9'], time('137', -1), ['NAD', 'CA', ['DLOG', undefined, '92'], undefined, 'DEMO LOJISTIK'], ['CNI', '1', s.shipmentNo],
+      ['STS', '1', '13'], ...refs, time('334', -23), place('175', 'TR16', 'Bursa'), truck,
+      ['STS', '1', '20', '35'], ...refs, time('334', -6), ['FTX', 'AAI', undefined, undefined, 'Replacement truck is on its way'], place('175', 'EDIRNE', 'Edirne'), truck, place('7', 'T12', 'Musterstadt'), time('132', 50),
+      ['STS', '1', '31'], ...refs, time('334', -2), place('175', 'SOFIA', 'Sofia'), truck, place('7', 'T12', 'Musterstadt'), time('132', 48)]);
+  }
 }

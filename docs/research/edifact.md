@@ -24,6 +24,7 @@
 | 4937 | Automated feedback (RECADV) | 3.0 | – |
 | 4988 | REMADV | 2.0 | 4907 |
 | 4990 | INVRPT | 2.0 | – |
+| 4945 | IFTSTA | 3.0 | 4921 |
 
 - 4984 v3.0 still uses D.04A, according to a search snippet of a Brose guide.
 - The base directory of 4938 T2 v3.0 is UNVERIFIED (v2.4 is D.07A).
@@ -166,7 +167,7 @@ Sources: [ISO 9735 v1–3 text](https://service.unece.org/trade/untdid/texts/d42
 - D96A segment tables: `https://service.unece.org/trade/untdid/d96a/trmd/<msg>_s.htm` (same pattern for d97a).
 - Later releases: `…/dNNx/trmd/<msg>_c.htm`.
 - DELFOR, DELJIT and DESADV for D97A, DELFOR and DELJIT for D04A, DESADV D07A, and RECADV and APERAK D96A also match an independent mapping ([php-edifact](https://github.com/php-edifact/edifact-mapping)).
-- **ORDERS and ORDRSP were transcribed by hand and not cross-checked.** The INVOIC D97A differences are also hand-transcribed.
+- Update, December 2026: all trees in `packages/core/src/edifact/trees.ts`, also ORDERS, ORDRSP and INVOIC D97A, were compared with that mapping by a script. No differences are left.
 
 ### DELFOR
 
@@ -714,12 +715,24 @@ What WebEDI reads and writes: [ANSI X12](../x12.md).
 
 ---
 
-## 7. Open points
+## 7. Stock, transport status, payment advice, order change
+
+Read in December 2026 in public guides. What WebEDI makes of it: [stock, transport, payment and order changes](../reports.md).
+
+| Message | Finding | Source |
+|---|---|---|
+| INVRPT | D.13A guide: stock and movements are separate INV groups under the part, quantity 145 is the stock now, 18 the stock of the report before, movements have a reason (4499) and a direction (4501) | [Volvo](https://www.edi.volvogroup.com/content/dam/volvo-group/markets/edi/specifications-and-guidelines/inventory-report/VOLVO-GLOBAL-INVRPT-D13A-1-1.pdf) |
+| INVRPT | D.96A guide: no INV segment, the QTY groups carry the stock with their own place and time | [Forvia](https://forvia.com/sites/default/files/2024-07/Faurecia%20EDI%20Guideline%20INVRPT%20D96A%20V1R2%20New.pdf) |
+| REMADV | VDA 4988 is D.04A with the association code `GAVG10`. Deductions and credit notes are negative amounts, the invoice number of the supplier is in RFF IV, the number in DOC is the one of the customer | [Cooper Standard](https://www.cooperstandard.com/sites/default/files/2021-02/Implementation_Guidelines_VDA_4988.pdf), [Stedi](https://stedi.com/edi/edifact/D96A/messages/REMADV) |
+| IFTSTA | Carriers and platforms fill STS with letter codes of their own. Only the numbers of the UN list 9011 have a public meaning, and the numbers were given a new list later | [DAKOSY](https://www.dakosy.de/fileadmin/Redakteur/Support/Dokumentation/Entwicklerdokumentation/EDI/Carrier-Services/20150303_IFTSTA_Status_Message_en_1.3.pdf), [9011 in D.96A](https://www.stylusstudio.com/edifact/D96A/9011.htm), [4405 in D.98A](https://www.stylusstudio.com/edifact/D98A/4405.htm), [Recommendation 24](https://www.digitalizetrade.org/implementation-instrument/un-recommendation-transport-code-recommendation-24-trade-and-transport) |
+| ORDCHG | The action of a line (1229) is written as `1` or `01`: added, deleted, changed. One customer adds the number of the change to the order number | [Titgemeyer](https://www.titgemeyer.com/fileadmin/titgemeyer/downloads/rechtliches/edi/de/Guideline_Titgemeyer_ORDCHG96A_v1.6.pdf), [Volvo](https://www.edi.volvogroup.com/content/dam/volvo-group/markets/edi/specifications-and-guidelines/orders/ordchg.pdf) |
+
+## 8. Open points
 
 - Licence for bundling UN directory content: needs a legal view.
 - Base directory of VDA 4938 T2 v3.0, and the CONTRL identifier for syntax 3.
 - The packaging examples in VDA 4987 Appendix 3 were not available. Get them from VDA before finalising the DESADV generator.
-- ORDERS and ORDRSP trees should be machine-checked before use.
+- The status list of VDA 4945 was not found in a public source. VDA 4990 is only known from the guides of companies.
 
 **Method notes**
 - On one Windows computer Node's own `fetch` to raw.githubusercontent.com failed with `UNABLE_TO_GET_ISSUER_CERT`, while curl worked. This may matter for the app's HTTPS connectors.

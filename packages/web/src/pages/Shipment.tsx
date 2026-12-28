@@ -13,6 +13,7 @@ import type { OpenPosition, Partner, ShipmentDetail, ShipmentLabel, Stored } fro
 import { PackTree, ShipmentView } from '../ui/Business.tsx';
 import { Explain } from '../ui/Explain.tsx';
 import { Button, Card, Cells, Confirm, Dialog, Issues, Load, Menu, More, Notice, Page, SaveBar, TypePlate } from '../ui/kit.tsx';
+import { EventList } from '../ui/Reports.tsx';
 import { MessageState, ShipmentState, unitName } from '../ui/status.tsx';
 import { PackEditor } from './PackEditor.tsx';
 
@@ -135,6 +136,7 @@ function Loaded({ d }: { d: ShipmentDetail }) {
           {draft && <Card title={t('Göndermeden önce kontrol|Check before sending|Prüfung vor dem Versand')} className={clsx(!dirty && errors > 0 && 'border-err')}>
             {dirty ? <p className="text-muted">{t('Kaydettiğinizde yeniden kontrol edilir.|It is checked again when you save.|Nach dem Speichern wird erneut geprüft.')}</p> : d.issues.length === 0 ? <Notice tone="ok">{t('Her şey tamam.|Everything is in order.|Alles in Ordnung.')}</Notice> : <><p className="mb-2.5 font-medium">{errors > 0 ? t('{n} hata düzeltilmeden gönderilemez.|{n} {n?error has:errors have} to be fixed before sending.|{n} Fehler {n?muss:müssen} vor dem Versand behoben werden.', { n: errors }) : t('Gönderilebilir. Şunlara bir bakın:|Ready to send. Please take a look at:|Versandbereit. Bitte ansehen:')}</p><Issues list={d.issues} /></>}
           </Card>}
+          {d.events.length > 0 && <Card title={t('Taşıma durumu|Transport status|Transportstatus')}><EventList refs={false} list={d.events.toReversed()} /></Card>}
           <Card title={t('Sevk bildirimi|Despatch advice|Lieferavis')}>
             <p className="flex flex-wrap items-center gap-2"><TypePlate>{d.asnFormat === 'none' ? '–' : d.asnFormat.startsWith('desadv') ? 'DESADV' : d.asnFormat.replace('x12-', '')}</TypePlate>{t(asnNames[d.asnFormat] ?? d.asnFormat)}{d.messageStatus && <MessageState status={d.messageStatus} />}</p>
             <div className="mt-3 flex flex-wrap gap-2">{d.messageId ? <Link className="contents" to={`/messages/${d.messageId}`}><Button icon={Eye}>{t('Mesajı aç|Open message|Nachricht öffnen')}</Button></Link> : draft && d.asnFormat !== 'none' && <Button icon={Eye} disabled={dirty} onClick={() => setAsn(true)}>{t('Mesajı önizle|Preview message|Nachricht ansehen')}</Button>}</div>

@@ -5,6 +5,7 @@ export type { User } from '../../server/src/auth.ts';
 export type { LiveEvent } from '../../server/src/context.ts';
 export type { CallOffDetail, LedgerRow, OpenPosition } from '../../server/src/callOffs.ts';
 export type { CertificateInfo } from '../../server/src/certificates.ts';
+export type { InvoicePayments, OrderHistory, ReportedStock, ReportLink, ShipmentEvent } from '../../server/src/reports.ts';
 export type { ShipmentLabel } from '../../server/src/labels.ts';
 export type { Connection, Packaging, Part, Partner, Plant, Stored } from '../../server/src/master.ts';
 export type { Company } from '../../server/src/context.ts';

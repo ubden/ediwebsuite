@@ -4,7 +4,7 @@ import { useApi } from '../api.ts';
 import { date, money, t } from '../i18n.ts';
 import type { InvoiceListItem } from '../types.ts';
 import { Card, cards, Choice, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
-import { InvoiceState, MessageState } from '../ui/status.tsx';
+import { InvoiceState, MessageState, PaymentBadge } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
 export function InvoicesPage() {
@@ -21,7 +21,7 @@ export function InvoicesPage() {
           <tbody>{list.map((i) => (
             <tr key={i.id} onClick={() => void go(`/invoices/${i.id}`)}>
               <td><a href={`/invoices/${i.id}`} onClick={(e) => e.preventDefault()} className="code font-semibold">{i.invoiceNo}</a></td><td>{i.partnerName}</td><td className="num whitespace-nowrap">{date(i.date)}</td><td className="num whitespace-nowrap">{date(i.dueDate ?? undefined)}</td>
-              <td className="num right">{i.lines}</td><td className="num right whitespace-nowrap">{money(i.net, i.currency)}</td><td className="num right font-semibold whitespace-nowrap">{money(i.gross, i.currency)}</td><td><span className="inline-flex flex-wrap gap-1.5"><InvoiceState status={i.status} />{i.messageStatus && <MessageState status={i.messageStatus} />}</span></td>
+              <td className="num right">{i.lines}</td><td className="num right whitespace-nowrap">{money(i.net, i.currency)}</td><td className="num right font-semibold whitespace-nowrap">{money(i.gross, i.currency)}</td><td><span className="inline-flex flex-wrap gap-1.5"><InvoiceState status={i.status} />{i.messageStatus && <MessageState status={i.messageStatus} />}{i.payment && <PaymentBadge state={i.payment.state} />}</span></td>
             </tr>))}</tbody></table>
       )}</Load></Card>
     </Page>

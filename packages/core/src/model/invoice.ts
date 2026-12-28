@@ -6,7 +6,7 @@ import type { EdifactResult, Group, MessageInput, SegmentInput } from '../edifac
 import { vdaCountryToIso } from '../vda/codes.ts';
 import { fieldDate, fieldNumber, fieldText } from '../vda/engine.ts';
 import type { VdaRecord, VdaTransmission } from '../vda/types.ts';
-import { dateOf, day, description, freeText, nad, partNumbers, partyFromNad, pick, references } from './edi-helpers.ts';
+import { dateOf, day, description, freeText, freeTexts, nad, partNumbers, partyFromNad, pick, references } from './edi-helpers.ts';
 import type { Invoice, InvoiceCharge, InvoiceLine, InvoiceTax } from './types.ts';
 import { unitFromVda } from './units.ts';
 
@@ -130,7 +130,7 @@ export function invoiceFromEdifact(m: EdifactResult['messages'][number]): Invoic
     kind: 'invoice', source: `INVOIC ${message.version}.${message.release}`, type, no: val(seg(root, 'BGM'), 2), date: dateOf(dates, '137', '3')?.from ?? interchange.date ?? '',
     currency: groups(root, 'CUX').map((g) => val(seg(g, 'CUX'), 1, 2)).find(Boolean) ?? 'EUR', selfBilled: ['389', '402', '403', '407'].includes(type), customer: party('BY', 'IV') ?? {}, supplier: party('SE', 'SU', 'II') ?? {},
     ...pick({ shipTo: party('ST'), dueDate: pay, paymentDays: ediNumber(val(pyt, 6) || val(pat, 3, 4)) }), lines, charges, taxes: taxes.length > 0 ? taxes : computed.taxes, net, tax,
-    gross: money(tail, '77') ?? money(tail, '39') ?? money(tail, '86') ?? money(tail, '139') ?? money(tail, '9') ?? round2(net + tax), texts: segs(root, 'FTX').map((f) => [1, 2, 3, 4, 5].map((n) => val(f, 4, n)).join(' ').trim()).filter(Boolean),
+    gross: money(tail, '77') ?? money(tail, '39') ?? money(tail, '86') ?? money(tail, '139') ?? money(tail, '9') ?? round2(net + tax), texts: freeTexts(root),
   };
 }
 

@@ -1,9 +1,10 @@
 /**
- * The three business documents every format is translated to and from.
+ * The business documents every format is translated to and from. Call-off, shipment and invoice are written as well,
+ * the reports of the partner below them (stock, transport status, payment, order) are only read.
  * Units are EDIFACT 6411 codes (PCE, KGM), countries ISO two letter codes, dates YYYY-MM-DD, times HH:MM.
  * Part numbers are never trimmed on the left: some customers use a leading blank.
  */
-import type { Party } from '../common.ts';
+import type { L10n, Party } from '../common.ts';
 
 // ------------------------------------------------------------ call-off
 
@@ -222,4 +223,101 @@ export interface Invoice {
   texts: string[];
 }
 
-export type BusinessDocument = DemandSchedule | Shipment | Invoice;
+// ------------------------------------------------------------ reports of the partner
+
+/** A number the partner refers to, with the EDIFACT qualifier 1153: ON order, AAU delivery note, IV invoice, ... */
+export interface EdiReference { type: string; no: string; line?: string; date?: string }
+
+export interface StockRow {
+  /** balance = what is there, movement = what came in or went out. */
+  kind: 'balance' | 'movement';
+  /** EDIFACT 6063: 17 on hand, 145 actual stock, 156 movement, 198 in transit, ... */
+  what: string;
+  quantity: number;
+  unit: string;
+  /** Balance of the report before. */
+  previous?: number;
+  previousDate?: string;
+  direction?: 'in' | 'out';
+  /** EDIFACT 7491: 1 usable, 2 damaged, 3 bonded, 4 reserved, 5 awaiting inspection. */
+  stockType?: string;
+  /** EDIFACT 4499, why the stock moved. */
+  reason?: string;
+  date?: string;
+  time?: string;
+  place?: string;
+  refs: EdiReference[];
+  /** Status and free text of the sender. */
+  notes: string[];
+}
+export interface StockItem { customerPart: string; supplierPart?: string; description?: string; orderNo?: string; /** The packaging material itself is counted, not a part. */ packaging?: boolean; rows: StockRow[] }
+export interface StockReport { kind: 'stock'; source: string; no: string; date?: string; previousDate?: string; customer: Party; supplier: Party; warehouse?: Party; items: StockItem[] }
+
+export interface StatusReason { code?: string; meaning?: L10n; text?: string }
+export interface StatusTime { what: 'departure' | 'arrival' | 'delivery'; kind: 'estimated' | 'scheduled' | 'actual'; date: string; time?: string; place?: string }
+export interface StatusEvent {
+  code?: string;
+  /** Who gave out the code, when it is not the public list. */
+  codeList?: string;
+  /** Only for codes of the public list. */
+  meaning?: L10n;
+  /** The words of the sender. */
+  text?: string;
+  /** Known from the code: the goods are where they should be, or something went wrong. */
+  tone?: 'good' | 'bad';
+  reasons: StatusReason[];
+  date?: string;
+  time?: string;
+  place?: string;
+  consignment?: string;
+  refs: EdiReference[];
+  times: StatusTime[];
+  /** EDIFACT 8067: 30 road, 40 air, ... */
+  mode?: string;
+  carrier?: string;
+  journey?: string;
+  vehicle?: string;
+  equipment: string[];
+  packages?: number;
+  notes: string[];
+}
+export interface TransportStatus { kind: 'status'; source: string; no: string; date?: string; customer: Party; supplier: Party; carrier: Party; /** References of the whole message. */ refs: EdiReference[]; events: StatusEvent[] }
+
+export interface RemittanceDeduction { /** EDIFACT 4465 */ code?: string; amount?: number; ref?: string; text?: string; /** Invoice line it belongs to. */ line?: string; part?: string }
+export interface RemittanceDocument {
+  /** EDIFACT 1001: 380 invoice, 381 credit note, 383 debit note, 389 self-billed invoice. */
+  type: string;
+  /** Number of the payer. */
+  no: string;
+  /** Number of the supplier's invoice. */
+  invoiceNo?: string;
+  date?: string;
+  original?: number;
+  discount?: number;
+  /** What this document adds to the payment. Deductions and credits are negative. */
+  paid: number;
+  deductions: RemittanceDeduction[];
+  refs: EdiReference[];
+  notes: string[];
+}
+export interface Remittance {
+  kind: 'remittance'; source: string; no: string; date?: string; /** Day the money is available. */ valueDate?: string; paymentRef?: string; currency: string; customer: Party; supplier: Party;
+  /** Account the money goes to. */
+  account?: string; bank?: string; paid: number; original?: number; discount?: number; documents: RemittanceDocument[]; notes: string[];
+}
+
+export interface OrderDelivery { quantity?: number; date?: string; place?: string }
+export interface OrderLine {
+  no: string;
+  /** EDIFACT 1229: 1 added, 2 deleted, 3 changed, 5 accepted, 6 accepted with amendment, 7 not accepted. */
+  action?: string;
+  customerPart: string; supplierPart?: string; description?: string; quantity?: number; /** Answer of the supplier. */ confirmed?: number; unit: string; deliveries: OrderDelivery[]; price?: number; priceBasis?: number; amount?: number; shipTo?: string; refs: EdiReference[]; notes: string[];
+}
+export interface Order {
+  kind: 'order'; source: string; step: 'order' | 'change' | 'answer'; no: string; /** Number of the order itself, the same in all its messages. */ orderNo: string;
+  /** EDIFACT 1225: 9 original, 4 change, 5 replace, 1 cancellation, 29 accepted, ... */
+  function?: string;
+  date?: string; orderDate?: string; currency?: string; customer: Party; supplier: Party; shipTo?: Party; total?: number; lines: OrderLine[]; notes: string[];
+}
+
+export type BusinessDocument = DemandSchedule | Shipment | Invoice | StockReport | TransportStatus | Remittance | Order;

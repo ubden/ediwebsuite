@@ -38,6 +38,9 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:4170/api/call-offs
 | Labels | `POST /api/labels/print` with `{ "target": "pdf", "shipmentId": 7 }`, or `"target": "zpl"` |
 | Send | `POST /api/shipments/7/send`. Refused with `has-errors` while `issues` contains an error |
 
+**What partners report** ([more](reports.md)) is part of the answers for the record it belongs to: `stock` in `GET /api/call-offs/:id`, `events` in `GET /api/shipments/:id` and `lastEvent` in the list,
+`payment` with `state`, `paid`, `discount`, `deducted` and `rest` in both routes of invoices, `links` and `orders` (the lines before a change) in `GET /api/messages/:id`.
+
 **Master data:** `GET`, `POST /api/master/<table>` and `PUT`, `DELETE /api/master/<table>/<id>` with the tables `partners`, `plants`,
 `parts`, `packagings` and `connections`. `GET /api/forms` describes every field, its type, limits and options.
 
@@ -66,7 +69,7 @@ Create a connection of the kind "REST / Webhook" and choose the events:
 
 | Event | When | Body |
 |---|---|---|
-| `message.received` | A file was read | `message` and `documents` with the common model (call-off, shipment, invoice) |
+| `message.received` | A file was read | `message` and `documents` with the common model: `kind` is `schedule` (call-off), `shipment`, `invoice`, `stock`, `status` (transport), `remittance` (payment advice) or `order` |
 | `message.status` | A sent message was delivered, accepted or refused | `message` with `receipts` |
 | `shipment.sent` | A shipment left | `shipment` |
 | `file` | The connection is the way to a partner | The EDI file itself, name in `X-WebEDI-File-Name` |

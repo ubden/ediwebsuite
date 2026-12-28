@@ -109,7 +109,7 @@ export function Shell({ state, children }: { state: AppState; children: ReactNod
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto outline-none">{children}</main>
         <BottomBar unread={unread} open={open} onMenu={() => setOpen(true)} />
       </div>
-      {drag && <div className="pointer-events-none fixed inset-0 z-90 flex items-center justify-center bg-side/85 p-6"><div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-white/70 px-12 py-10 text-center text-white"><Package className="size-10" /><p className="text-[1.4rem] font-semibold">{t('Bırakın, açıklayalım|Drop it to have it explained|Loslassen, wir erklären sie')}</p><p className="text-side-ink">VDA 4905, 4906, 4908, 4913, 4915, 4916 · DELFOR, DELJIT, DESADV, INVOIC, ORDERS, RECADV, CONTRL</p></div></div>}
+      {drag && <div className="pointer-events-none fixed inset-0 z-90 flex items-center justify-center bg-side/85 p-6"><div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-white/70 px-12 py-10 text-center text-white"><Package className="size-10" /><p className="text-[1.4rem] font-semibold">{t('Bırakın, açıklayalım|Drop it to have it explained|Loslassen, wir erklären sie')}</p><p className="max-w-xl text-side-ink">VDA 4905, 4906, 4908, 4913, 4915, 4916 · DELFOR, DELJIT, DESADV, INVOIC, RECADV, ORDERS, ORDCHG, INVRPT, IFTSTA, REMADV · ANSI X12</p></div></div>}
       {app && <Suspense><InstallDialog open onClose={() => setApp(false)} /></Suspense>}
       <PasswordDialog open={password} onClose={() => setPassword(false)} />
     </div>

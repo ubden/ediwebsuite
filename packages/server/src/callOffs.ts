@@ -5,6 +5,8 @@ import { audit, localNow, stamp } from './context.ts';
 import type { Actor, Ctx } from './context.ts';
 import { findPart, findPlant, needRow, rowsOf } from './master.ts';
 import type { Part } from './master.ts';
+import { stockOf } from './reports.ts';
+import type { ReportedStock } from './reports.ts';
 import { UserError } from './texts.ts';
 
 interface ItemRow {
@@ -164,7 +166,7 @@ export function openPositions(ctx: Ctx, filter: { partnerId?: number; itemId?: n
 }
 
 export interface CallOffDetail {
-  position: OpenPosition; item: ScheduleItem; comparison?: ItemComparison; ledger: LedgerRow[]; part?: Part & { id: number };
+  position: OpenPosition; item: ScheduleItem; comparison?: ItemComparison; ledger: LedgerRow[]; part?: Part & { id: number }; /** What the customer or the warehouse has of the part. */ stock: ReportedStock[];
   history: { itemId: number; messageId?: number; callOffNo?: string; callOffDate?: string; source: string; current: boolean; item: ScheduleItem }[];
 }
 export function callOffDetail(ctx: Ctx, itemId: number): CallOffDetail {
@@ -179,7 +181,7 @@ export function callOffDetail(ctx: Ctx, itemId: number): CallOffDetail {
     itemId: h.id, source: h.source, current: h.current === 1, item: JSON.parse(h.data) as ScheduleItem,
     ...(h.message_id ? { messageId: h.message_id } : {}), ...(h.call_off_no ? { callOffNo: h.call_off_no } : {}), ...(h.call_off_date ? { callOffDate: h.call_off_date } : {}),
   }));
-  return { position: position(ctx, r, short, localNow(ctx).date, partner, part?.data, findPlant(ctx, r.partner_id, r.plant)?.data.transitHours ?? 0), item, ledger: ledgerOf(ctx, r.partner_id, r.item_key), history, ...(comparison ? { comparison } : {}), ...(part ? { part: { ...part.data, id: part.id } } : {}) };
+  return { position: position(ctx, r, short, localNow(ctx).date, partner, part?.data, findPlant(ctx, r.partner_id, r.plant)?.data.transitHours ?? 0), item, ledger: ledgerOf(ctx, r.partner_id, r.item_key), history, stock: stockOf(ctx, r.partner_id, r.customer_part), ...(comparison ? { comparison } : {}), ...(part ? { part: { ...part.data, id: part.id } } : {}) };
 }
 /** Takes a part off the list, for example after its last call-off. */
 export function retireItem(ctx: Ctx, actor: Actor, itemId: number): void {

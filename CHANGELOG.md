@@ -2,6 +2,11 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
+## Not published yet
+
+- **New: four more EDIFACT messages.** Stock reports (INVRPT) appear at the part, the transport status of a carrier (IFTSTA) at the shipment, a payment advice (REMADV) at the invoice with discount, deductions and the open amount, and an order change (ORDCHG) shows the old and the new value of every line. ORDERS and ORDRSP have a readable page as well. [Stock, transport, payment and order changes](https://github.com/ubden/ediwebsuite/blob/main/docs/reports.md)
+- **New:** a partner can be set up from its first order or, for a carrier, from its first status report.
+
 ## 2.2.0 - 2026-12-28
 
 - **New: ANSI X12.** Call-offs 830 and 862 are read, explained field by field and shown with their cumulative position. Ship notice 856, invoice 810 and the receipt 997 are written, answers with 997, 824 and TA1 are read. A partner can be set up from its first X12 file. [ANSI X12](https://github.com/ubden/ediwebsuite/blob/main/docs/x12.md)

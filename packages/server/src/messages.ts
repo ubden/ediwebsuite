@@ -12,6 +12,7 @@ import { findPartner, rowOf, rowsOf } from './master.ts';
 import type { Partner, Stored } from './master.ts';
 import { envelopeFor, ownX12Id, x12EnvelopeFor } from './outgoing.ts';
 import { queueWebhooks, wakeQueue } from './queue.ts';
+import { storeReport } from './reports.ts';
 import { UserError } from './texts.ts';
 
 export type MessageStatus = 'processed' | 'attention' | 'failed' | 'draft' | 'queued' | 'sending' | 'sent' | 'delivered' | 'accepted' | 'rejected' | 'held';
@@ -47,7 +48,8 @@ export const readOptions = (p: Partner | undefined): ReadOptions => ({
   ...(p?.weekRule ? { weekRule: p.weekRule } : {}), ...(p?.unloadingLoc ? { unloadingLoc: p.unloadingLoc } : {}), ...(p?.pointOfUseLoc ? { pointOfUseLoc: p.pointOfUseLoc } : {}),
 });
 
-const partyIds = (b: BusinessDocument): (string | undefined)[] => [b.customer.id, b.customer.duns, b.supplier.id, b.supplier.duns];
+/** A transport status comes from the carrier. The customer it names must not be taken for the sender, who would then get our receipt. */
+const partyIds = (b: BusinessDocument): (string | undefined)[] => (b.kind === 'status' ? [b.carrier.id, b.carrier.duns] : [b.customer.id, b.customer.duns, b.supplier.id, b.supplier.duns]);
 const kindOf = (b: BusinessDocument): string => b.kind;
 
 interface Read { result: ReadResult; partner: Stored<Partner> | undefined }
@@ -122,9 +124,9 @@ function process(ctx: Ctx, id: number, { result, partner }: Read): void {
     const insert = (kind: string, data: unknown): number => ctx.db.insert('documents', { message_id: id, seq: i, type: d.type, ref: d.ref, kind, data: JSON.stringify(data) });
     for (const b of d.business) {
       const documentId = insert(kindOf(b), b);
-      if (!partner) continue;
-      if (b.kind === 'schedule') issues.push(...storeSchedule(ctx, partner.id, id, documentId, b));
-      if (b.kind === 'invoice') storeIncomingInvoice(ctx, partner.id, id, b);
+      if (b.kind === 'status' || (partner && (b.kind === 'stock' || b.kind === 'remittance' || b.kind === 'order'))) issues.push(...storeReport(ctx, partner, documentId, b));
+      if (partner && b.kind === 'schedule') issues.push(...storeSchedule(ctx, partner.id, id, documentId, b));
+      if (partner && b.kind === 'invoice') storeIncomingInvoice(ctx, partner.id, id, b);
     }
     if (d.acknowledgement) { insert('acknowledgement', d.acknowledgement); applyAcknowledgement(ctx, id, d.acknowledgement, partner?.id, result.format); }
   });

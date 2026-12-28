@@ -18,7 +18,9 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
   const m = messageRow(ctx, messageId); const result = readMessage(messageBytes(ctx, m));
   const doc = result.documents[0]; const all = result.documents.flatMap((d) => d.business);
   if (!doc) throw new UserError('nothing-inside', {}, 422);
-  const customer: Party = Object.assign({}, ...all.map((b) => b.customer).reverse()) as Party; const supplier: Party = Object.assign({}, ...all.map((b) => b.supplier).reverse()) as Party;
+  // Who writes: usually the customer, but a transport status comes from a carrier and the answer to an order from a supplier.
+  const role = all.length > 0 && all.every((b) => b.kind === 'status') ? 'carrier' : all.length > 0 && all.every((b) => b.kind === 'order' && b.step === 'answer') ? 'supplier' : 'customer';
+  const customer: Party = Object.assign({}, ...all.map((b) => (role === 'carrier' && b.kind === 'status' ? b.carrier : role === 'supplier' ? b.supplier : b.customer)).reverse()) as Party; const supplier: Party = Object.assign({}, ...all.map((b) => b.supplier).reverse()) as Party;
   // UNB and ISA name both sides in the same way.
   const x12 = result.x12[0]; const unb = result.interchanges[0] ?? x12; const own = company(ctx); const group = x12?.groups[0];
   const known = (id: string | undefined): boolean => id !== undefined && [own.duns, own.ediId, own.odetteId].includes(id);
@@ -26,19 +28,23 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
   const id = customer.id && !known(customer.id) ? customer.id : doc.sender;
   const older = doc.type === 'DELFOR' && /9\d[AB]$/.test(doc.release ?? '');
   const partner = clean({
-    name: customer.name ?? id ?? '', role: 'customer', street: customer.street, zip: customer.zip, city: customer.city, country: customer.country, vatId: customer.vatId,
-    customerId: id, supplierNo: supplier.id, duns: /^\d{9}$/.test(customer.duns ?? '') ? customer.duns : undefined,
+    name: customer.name ?? id ?? '', role, street: customer.street, zip: customer.zip, city: customer.city, country: customer.country, vatId: customer.vatId,
+    customerId: id, supplierNo: role === 'customer' ? supplier.id : undefined, duns: /^\d{9}$/.test(customer.duns ?? '') ? customer.duns : undefined,
     ediIds: [...new Set([unb?.sender.id, doc.sender].filter((x): x is string => x !== undefined && x !== '' && x !== id))],
     partnerEdiId: unb?.sender.id, partnerEdiQualifier: unb?.sender.qualifier,
     // Only when the file calls us something else than the company settings do.
     ownEdiId: unb && !usual ? unb.recipient.id : undefined, ownEdiQualifier: unb && !usual ? unb.recipient.qualifier : undefined,
     ...(group ? { x12Version: /^00[4-9]0[1-9]0/.test(group.version) ? group.version : undefined, x12OwnGroupId: group.recipient !== x12.recipient.id ? group.recipient : undefined, x12PartnerGroupId: group.sender !== x12.sender.id ? group.sender : undefined } : {}),
-    asnFormat: result.format === 'vda' ? '4913' : result.format === 'x12' ? 'x12-856' : older ? 'desadv-96A' : doc.subset ? 'desadv-20B' : 'desadv-07A', invoiceFormat: 'none', test: doc.test || undefined,
+    ...(role === 'customer' ? { asnFormat: result.format === 'vda' ? '4913' : result.format === 'x12' ? 'x12-856' : older ? 'desadv-96A' : doc.subset ? 'desadv-20B' : 'desadv-07A', invoiceFormat: 'none' } : {}), test: doc.test || undefined,
     ...(result.format === 'vda' ? { boxTemplate: 'otl3-klt', palletTemplate: 'vda4902-a5' } : {}),
     charset: ['iso-8859-1', 'us-ascii', 'utf-8', 'iso-8859-9', 'cp273', 'cp500', 'cp1141'].includes(result.charset) ? (result.charset === 'us-ascii' ? 'iso-8859-1' : result.charset) : undefined,
   });
   const plants = new Map<string, { name?: string; party?: Party; points: Set<string> }>(); const parts = new Map<string, FormValues>(); const packs = new Map<string, FormValues>();
   for (const b of all) {
+    if (b.kind === 'order' && role === 'customer') {
+      if (b.shipTo?.id) plants.set(b.shipTo.id, plants.get(b.shipTo.id) ?? { points: new Set<string>() });
+      for (const x of b.lines) if (x.customerPart && x.action !== '2' && !parts.has(x.customerPart)) parts.set(x.customerPart, clean({ customerPart: x.customerPart, supplierPart: x.supplierPart, description: x.description?.slice(0, 35), unit: x.unit, orderNo: b.orderNo, price: x.price, priceBasis: x.priceBasis, currency: x.price === undefined ? undefined : b.currency }));
+    }
     if (b.kind !== 'schedule') continue;
     for (const i of b.items) {
       if (i.plant) { const p = plants.get(i.plant) ?? { points: new Set<string>() }; if (i.unloadingPoint) p.points.add(i.unloadingPoint); plants.set(i.plant, p); }
@@ -55,7 +61,7 @@ export function draftFromMessage(ctx: Ctx, messageId: number): PartnerDraft {
   }
   const twin = rowsOf(ctx, 'partners').find((p) => p.data.customerId === id || (partner.duns !== undefined && p.data.duns === partner.duns));
   return {
-    source: [doc.subset, doc.type, doc.release].filter(Boolean).join(' '), partner, parts: [...parts.values()], packagings: [...packs.values()], own: clean({ supplierNo: supplier.id, ediId: unb?.recipient.id }) as PartnerDraft['own'],
+    source: [doc.subset, doc.type, doc.release].filter(Boolean).join(' '), partner, parts: [...parts.values()], packagings: [...packs.values()], own: clean({ supplierNo: role === 'customer' ? supplier.id : undefined, ediId: unb?.recipient.id }) as PartnerDraft['own'],
     plants: [...plants].map(([code, p]) => ({ code, unloadingPoints: [...p.points] })), ...(twin ? { knownAs: { id: twin.id, name: twin.data.name } } : {}),
   };
 }

@@ -107,6 +107,7 @@ USB okuyucuyla geri okur. Etiket, sevk bildirimi ve irsaliye aynı paketleme ver
 | **Ortaklar** | Hazır ayarlı sihirbaz. Kimlikler, tesisler, parçalar ve kutular bir çağrı dosyasından da alınabilir. Canlıya geçmeden neyin eksik olduğu listelenir |
 | **Bağlantılar** | OFTP2, AS2, SFTP, FTPS, e-posta, webhook, klasör. Test her adımı (ad, kapı, TLS, giriş, dosya) düz dille gösterir |
 | **Fatura** | Sevkiyattan INVOIC ya da X12 810, müşterinin kestiği alacakla (VDA 4908) karşılaştırma |
+| **Ortakların bildirimleri** | Stok (INVRPT) parçada, taşıma durumu (IFTSTA) sevkiyatta, ödeme bildirimi (REMADV) faturada, sipariş değişikliği (ORDCHG) eski ve yeni değerlerle |
 | **Entegrasyon** | REST API, imzalı webhook, CSV ve Excel aktarımı (sütun eşlemesi hatırlanır) |
 | **İşletme** | Üç yetkili kullanıcılar, denetim kaydı, şifreli yedek, HTTPS ile ofis ağı |
 
@@ -132,11 +133,14 @@ flowchart TB
 | DELJIT D.96A, D.97A, D.04A, D.18A (VDA 4985, 4986) | evet | hayır |
 | DESADV D.96A, D.97A, D.07A, D.20B (VDA 4987) | evet | D.96A, D.07A, D.20B |
 | INVOIC D.96A, D.97A, D.01B, D.07A (VDA 4938) | evet | D.96A, D.07A |
-| ORDERS, ORDRSP, RECADV, APERAK D.96A, CONTRL | evet | CONTRL |
+| INVRPT D.96A, D.97A, D.01B, D.07A, D.13A (VDA 4990) | evet | hayır |
+| IFTSTA D.96A, D.97A, D.01B, D.07A, D.16A (VDA 4945) | evet | hayır |
+| REMADV D.96A, D.97A, D.01B, D.04A (VDA 4988) | evet | hayır |
+| ORDERS, ORDCHG, ORDRSP, RECADV, APERAK D.96A, CONTRL | evet | CONTRL |
 | ANSI X12 004010: 830 ve 862 çağrı, 824 | evet | hayır |
 | ANSI X12 004010: 856 sevk bildirimi, 810 fatura, 997 | evet | evet |
 
-"Yalnız motor": `packages/core` yazabilir, arayüzde ekranı yoktur. Ayrıntı: [ANSI X12](docs/tr/x12.md).
+"Yalnız motor": `packages/core` yazabilir, arayüzde ekranı yoktur. Ayrıntı: [stok, taşıma, ödeme ve sipariş değişikliği](docs/tr/bildirimler.md), [ANSI X12](docs/tr/x12.md).
 
 ## Canlıya geçmeden önce bilin
 
@@ -145,6 +149,7 @@ flowchart TB
 - **Gerçek müşteri bağlantısı, gerçek etiket yazıcısı ve el terminaliyle denenmedi.** Barkodlar resimden geri okundu.
   AS2 ve OFTP2 tek bilgisayarda ücretsiz mendelson programlarıyla denendi, ayrıntı [bağlantılar](docs/tr/baglantilar.md) belgesinde.
 - **ANSI X12 gerçek bir müşteri dosyasıyla denenmedi.** İlk 856 dosyanızı müşterinin kılavuzuyla karşılaştırın, bkz. [ANSI X12](docs/tr/x12.md).
+- **INVRPT, IFTSTA, REMADV ve ORDCHG de gerçek ortak dosyalarıyla denenmedi.** VDA 4945 ve 4990 belgeleri elimizde değildi, bkz. [sınırlar](docs/tr/bildirimler.md#sınırlar).
 - **Elle yalnız Windows'ta denendi.** Linux ve macOS aynı kodu kullanır. Orada bir sorun görürseniz kayıt açın.
 - **Telefon uygulaması Chrome ile otomatik denendi,** gerçek iPhone ve Android telefonlarda henüz denenmedi. Docker imajı her değişiklikte GitHub'da denenir.
 - **Etiket yerleşimleri** Odette LL08 v2.3 ve OTL v1.4 belgelerinden alındı, VDA 4994 v2.0'dan değil. VDA 4902 için resmî
@@ -159,6 +164,7 @@ Diğer sınırlar [etiket](packages/label/README.md) ve [protokol](packages/prot
 ## Belgeler
 
 - [Bağlantılar](docs/tr/baglantilar.md): OFTP2, AS2 ve diğerleri, kapılar, sertifikalar
+- [Stok, taşıma durumu, ödeme ve sipariş değişikliği](docs/tr/bildirimler.md): ortakların bildirimleri nasıl eşleşir
 - [ANSI X12](docs/tr/x12.md): ortağı kurmak, çağrının okunması, sınırlar
 - [İşletme](docs/tr/isletme.md): ofis ağı, otomatik başlatma, yedek, güncelleme, başka bilgisayara taşıma
 - [Telefon ve tablet](docs/tr/telefon.md): ana ekranda uygulama, sertifika

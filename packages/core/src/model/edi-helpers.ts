@@ -1,7 +1,8 @@
 /** Small pieces shared by the EDIFACT converters. */
 import type { Party } from '../common.ts';
-import { ediPeriod, groups, seg, segs, val } from '../edifact/index.ts';
-import type { EdiPeriod, Group, Segment, SegmentInput } from '../edifact/index.ts';
+import { ediPeriod, groups, isGroup, seg, segs, val } from '../edifact/index.ts';
+import type { EdifactResult, EdiPeriod, Group, Segment, SegmentInput } from '../edifact/index.ts';
+import type { EdiReference } from './types.ts';
 
 /** Copies only the values that are there, so optional properties stay absent. */
 export function pick<T extends object>(o: T): { [K in keyof T]?: Exclude<T[K], undefined> } {
@@ -22,6 +23,29 @@ export function partyFromNad(g: Group): Party {
   }
   return p;
 }
+
+/** The first of these parties, searched in this order. */
+export function partyOf(g: Group, ...roles: string[]): Party | undefined {
+  for (const r of roles) { const nad = groups(g, 'NAD', r)[0]; if (nad) return partyFromNad(nad); }
+  return undefined;
+}
+/** What every report has in its head. Who is not named there is the sender or the receiver of the file. */
+export function reportHead(m: EdifactResult['messages'][number], customer: string[], supplier: string[], fromSupplier = false): { source: string; no: string; date?: string; customer: Party; supplier: Party } {
+  const { message, root, interchange } = m; const [from, to] = [pick({ id: interchange.sender.id }), pick({ id: interchange.recipient.id })];
+  return {
+    source: `${message.type} ${message.version}.${message.release}`, no: val(seg(root, 'BGM'), 2), ...pick({ date: dateOf(segs(root, 'DTM'), '137')?.from ?? interchange.date }),
+    customer: partyOf(root, ...customer) ?? (fromSupplier ? to : from), supplier: partyOf(root, ...supplier) ?? (fromSupplier ? from : to),
+  };
+}
+/** Free texts directly below a group. */
+export const freeTexts = (g: Group): string[] => segs(g, 'FTX').map((f) => [1, 2, 3, 4, 5].map((n) => val(f, 4, n)).join(' ').trim()).filter(Boolean);
+/** Every reference below a group in file order, as a segment of its own or as a group with a date. */
+export const referenceList = (g: Group): EdiReference[] => g.children.flatMap((c) => {
+  const rff = isGroup(c) ? (c.tag === 'RFF' ? seg(c, 'RFF') : undefined) : c.tag === 'RFF' ? c : undefined;
+  return rff && val(rff, 1, 2) ? [{ type: val(rff, 1), no: val(rff, 1, 2), ...pick({ line: val(rff, 1, 3), date: isGroup(c) ? dateOf(segs(c, 'DTM'), '171', '137', '4')?.from : undefined }) }] : [];
+});
+/** Name of a place, or its code. */
+export const placeOf = (loc: Segment | undefined): string => [val(loc, 2, 4) || val(loc, 2, 1), val(loc, 3, 4) || val(loc, 3, 1)].map((x) => x.trim()).filter(Boolean).join(', ');
 
 const chunks = (text: string | undefined, size: number, max: number): string[] => {
   const out: string[] = [];

@@ -16,15 +16,17 @@ import { needRow } from '../master.ts';
 import { buildInvoice } from '../outgoing.ts';
 import { boxCount, canCancelAsn, cancelShipment, createEmptyShipment, createShipments, deleteDraft, previewAsn, saveShipment, sendShipment, shipmentIssues, shipmentRow } from '../shipments.ts';
 import type { ShipmentRow } from '../shipments.ts';
+import { eventsOf, paymentsOf } from '../reports.ts';
+import type { InvoiceKey, InvoicePayments, ShipmentEvent } from '../reports.ts';
 import { UserError } from '../texts.ts';
 import { activeConnection, failure } from './connections.ts';
 import type { Failure } from './connections.ts';
 import { listItem } from './messages.ts';
 import type { MessageListItem } from './messages.ts';
 
-export interface ShipmentListItem { id: number; shipmentNo: string; partnerId: number; partnerName: string; plant: string; unloadingPoint: string; status: ShipmentRow['status']; despatch: string; arrival: string; parts: number; boxes: number; packages: number; grossKg: number; messageId: number | null; messageStatus: string | null; invoiced: boolean; deliveryNotes: string[] }
-export interface ShipmentDetail extends ShipmentListItem { data: Shipment; issues: Issue[]; asnFormat: string; canNotifyCancel: boolean; sentAt: string | null }
-export interface InvoiceListItem { id: number; direction: 'in' | 'out'; invoiceNo: string; partnerId: number | null; partnerName: string | null; status: string; date: string; dueDate: string | null; currency: string; net: number; gross: number; lines: number; messageId: number | null; messageStatus: string | null; type: string }
+export interface ShipmentListItem { id: number; shipmentNo: string; partnerId: number; partnerName: string; plant: string; unloadingPoint: string; status: ShipmentRow['status']; despatch: string; arrival: string; parts: number; boxes: number; packages: number; grossKg: number; messageId: number | null; messageStatus: string | null; invoiced: boolean; deliveryNotes: string[]; /** What the carrier reported last. */ lastEvent?: ShipmentEvent }
+export interface ShipmentDetail extends ShipmentListItem { data: Shipment; issues: Issue[]; asnFormat: string; canNotifyCancel: boolean; sentAt: string | null; events: ShipmentEvent[] }
+export interface InvoiceListItem { id: number; direction: 'in' | 'out'; invoiceNo: string; partnerId: number | null; partnerName: string | null; status: string; date: string; dueDate: string | null; currency: string; net: number; gross: number; lines: number; messageId: number | null; messageStatus: string | null; type: string; /** What the payment advices of the customer say. */ payment?: InvoicePayments }
 export interface InvoiceDetail extends InvoiceListItem { data: Invoice; issues: Issue[]; match: MatchLine[]; shipments: { id: number; shipmentNo: string }[]; invoiceFormat: string }
 export interface Today {
   callOffs: { itemId: number; partnerName: string; customerPart: string; delta: number | null; status: string; at: string }[];
@@ -45,11 +47,13 @@ const shipmentItem = (r: ShipmentJoin): ShipmentListItem => {
     parts: s.items.length, boxes: boxCount(s), packages: count(s.packages), grossKg: s.grossKg ?? 0, messageId: r.message_id, messageStatus: r.message_status, invoiced: r.invoiced === 1, deliveryNotes: [...new Set(s.items.map((i) => i.deliveryNoteNo))],
   };
 };
+const withEvents = (ctx: Ctx, list: ShipmentListItem[]): ShipmentListItem[] => { const events = eventsOf(ctx, list.filter((s) => s.status !== 'draft')); return list.map((s) => { const lastEvent = events.get(s.id)?.at(-1); return lastEvent ? { ...s, lastEvent } : s; }); };
 function shipmentDetail(ctx: Ctx, id: number): ShipmentDetail {
   const r = ctx.db.get<ShipmentJoin>(`${shipmentSql} WHERE s.id = ?`, id);
   if (!r) throw new UserError('not-found', {}, 404);
   const format = ctx.db.get<{ f: string | null }>("SELECT data ->> 'asnFormat' AS f FROM partners WHERE id = ?", r.partner_id)?.f ?? 'none';
-  return { ...shipmentItem(r), data: JSON.parse(r.data) as Shipment, issues: r.status === 'draft' ? shipmentIssues(ctx, id) : [], asnFormat: format, canNotifyCancel: canCancelAsn(format), sentAt: r.sent_at };
+  const item = shipmentItem(r); const events = r.status === 'draft' ? [] : eventsOf(ctx, [item]).get(id) ?? [];
+  return { ...item, data: JSON.parse(r.data) as Shipment, issues: r.status === 'draft' ? shipmentIssues(ctx, id) : [], asnFormat: format, canNotifyCancel: canCancelAsn(format), sentAt: r.sent_at, events };
 }
 
 const invoiceSql = `SELECT i.*, p.name AS partner_name, m.status AS message_status FROM invoices i LEFT JOIN partners p ON p.id = i.partner_id LEFT JOIN messages m ON m.id = i.message_id`;
@@ -58,11 +62,12 @@ const invoiceItem = (r: InvoiceJoin): InvoiceListItem => {
   const i = JSON.parse(r.data) as Invoice;
   return { id: r.id, direction: r.direction, invoiceNo: r.invoice_no, partnerId: r.partner_id, partnerName: r.partner_name, status: r.status, date: i.date, dueDate: i.dueDate ?? null, currency: i.currency, net: i.net, gross: i.gross, lines: i.lines.length, messageId: r.message_id, messageStatus: r.direction === 'out' ? r.message_status : null, type: i.type };
 };
+const withPayments = (ctx: Ctx, list: InvoiceListItem[]): InvoiceListItem[] => { const paid = paymentsOf(ctx, list.filter((i): i is InvoiceListItem & InvoiceKey => i.status !== 'draft')); return list.map((i) => { const payment = paid.get(i.id); return payment ? { ...i, payment } : i; }); };
 function invoiceDetail(ctx: Ctx, id: number): InvoiceDetail {
   const r = ctx.db.get<InvoiceJoin>(`${invoiceSql} WHERE i.id = ?`, id);
   if (!r) throw new UserError('not-found', {}, 404);
   return {
-    ...invoiceItem(r), data: JSON.parse(r.data) as Invoice, issues: r.status === 'sent' ? [] : invoiceIssues(ctx, id), match: r.direction === 'in' ? matchInvoice(ctx, id) : [],
+    ...withPayments(ctx, [invoiceItem(r)])[0]!, data: JSON.parse(r.data) as Invoice, issues: r.status === 'sent' ? [] : invoiceIssues(ctx, id), match: r.direction === 'in' ? matchInvoice(ctx, id) : [],
     shipments: ctx.db.all<{ id: number; shipmentNo: string }>('SELECT s.id, s.shipment_no AS "shipmentNo" FROM invoice_shipments i JOIN shipments s ON s.id = i.shipment_id WHERE i.invoice_id = ?', id),
     invoiceFormat: ctx.db.get<{ f: string | null }>("SELECT data ->> 'invoiceFormat' AS f FROM partners WHERE id = ?", r.partner_id)?.f ?? 'none',
   };
@@ -116,7 +121,7 @@ export function workRoutes(r: Router): void {
     if (query.status) { where.push('s.status = ?'); p.push(query.status); }
     if (query.partner) { where.push('s.partner_id = ?'); p.push(Number(query.partner)); }
     if (query.q) { where.push('(s.shipment_no LIKE ? OR CAST(s.data AS TEXT) LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
-    return ctx.db.all<ShipmentJoin>(`${shipmentSql} WHERE ${where.join(' AND ')} ORDER BY s.status = 'draft' DESC, s.id DESC LIMIT 300`, ...p).map(shipmentItem);
+    return withEvents(ctx, ctx.db.all<ShipmentJoin>(`${shipmentSql} WHERE ${where.join(' AND ')} ORDER BY s.status = 'draft' DESC, s.id DESC LIMIT 300`, ...p).map(shipmentItem));
   });
   r.post('/api/shipments', 'operator', z.union([z.object({ lines: z.array(z.object({ itemId: z.number().int(), quantity: z.number().min(0) })).max(999) }), z.object({ partnerId: z.number().int(), plant: z.string().max(17).optional() })]),
     ({ ctx, actor, body }) => ({ ids: 'lines' in body ? createShipments(ctx, actor, body.lines) : [createEmptyShipment(ctx, actor, body.partnerId, body.plant)] }));
@@ -162,7 +167,7 @@ export function workRoutes(r: Router): void {
     const where = ['1 = 1']; const p: (string | number)[] = [];
     if (query.direction) { where.push('i.direction = ?'); p.push(query.direction); }
     if (query.q) { where.push('(i.invoice_no LIKE ? OR CAST(i.data AS TEXT) LIKE ? OR p.name LIKE ?)'); p.push(...Array.from({ length: 3 }, () => `%${query.q}%`)); }
-    return ctx.db.all<InvoiceJoin>(`${invoiceSql} WHERE ${where.join(' AND ')} ORDER BY i.status = 'draft' DESC, i.id DESC LIMIT 300`, ...p).map(invoiceItem);
+    return withPayments(ctx, ctx.db.all<InvoiceJoin>(`${invoiceSql} WHERE ${where.join(' AND ')} ORDER BY i.status = 'draft' DESC, i.id DESC LIMIT 300`, ...p).map(invoiceItem));
   });
   r.post('/api/invoices', 'operator', z.object({ shipmentIds: z.array(z.number().int()).min(1).max(500) }), ({ ctx, actor, body }) => ({ id: createInvoice(ctx, actor, body.shipmentIds) }));
   r.get('/api/invoices/:id', 'viewer', ({ ctx, params }) => invoiceDetail(ctx, idOf(params.id)));

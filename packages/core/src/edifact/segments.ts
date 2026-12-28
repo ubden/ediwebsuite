@@ -33,7 +33,9 @@ C205 8351 8078 8092
 C206 7402 7405 4405
 C208 7402 7402
 C210 7102 7102 7102 7102 7102 7102 7102 7102 7102 7102
+C211 6411 6168 6140 6008
 C212 7140 7143 1131 3055
+C213 7224 7065 1131 3055 7064 7233
 C214 7161 1131 3055 7160 7160
 C215 9303 1131 3055 9302
 C218 7419 1131 3055
@@ -43,10 +45,12 @@ C222 8213 1131 3055 8212 8453
 C223 7106 6411
 C224 8155 1131 3055 8154
 C228 8179 8178
+C233 7273 1131 3055 7273 1131 3055
 C234 7124 7088
 C235 8158 8186
 C236 8246 8246 8246
 C237 8260 1131 3055 3207
+C239 6246 6411
 C240 7037 1131 3055 7036 7036
 C241 5153 1131 3055 5152
 C243 5279 1131 3055 5278 5273 1131 3055
@@ -70,18 +74,29 @@ C516 5025 5004 6345 6343 4405
 C517 3225 1131 3055 3224
 C519 3223 1131 3055 3222
 C522 4403 4401 1131 3055 4400
+C523 6350 6353
 C524 4079 1131 3055 4078
 C529 7365 1131 3055 7187
 C531 7075 7233 7073
 C532 8395 8393
 C533 5289 1131 3055
 C534 4439 4431 4461 1131 3055 4435
+C536 4065 1131 3055
+C537 4219 1131 3055
 C550 7295 1131 3055 7294
 C552 1230 5189
 C553 3233 1131 3055 3232
+C555 9011 1131 3055 9010
+C556 9013 1131 3055 9012
 C564 7007 1131 3055 7006
+C601 9015 1131 3055
+C703 7085 1131 3055
+C821 7501 1131 3055 7500
+C822 7503 1131 3055 7502
 C823 7505 1131 3055 7504
 C824 7507 1131 3055 7506
+C825 7509 1131 3055 7508
+C826 1229 1131 3055 1228
 C827 7511 1131 3055
 C829 5495 1082
 C849 3301 3285
@@ -111,29 +126,37 @@ CAV|C889|Özellik değeri|Characteristic value|Merkmalswert
 CCI|7059 C502 C240|Özellik|Characteristic|Merkmal
 CDI|7001 C564|Fiziksel durum|Physical state|Physischer Zustand
 CED|1501|Bilgisayar ortamı|Computer environment|Rechnerumgebung
+CNI|1490 C503 1312|Gönderi|Consignment|Sendung
 CNT|C270|Kontrol toplamı|Control total|Kontrollsumme
 COD|7503 C823 C824|Bileşen bilgisi|Component details|Komponentendetails
 COM|C076|İletişim|Communication contact|Kommunikationsverbindung
 CPS|7164 7166 7075|Paket düzeyi|Consignment packing sequence|Packstückfolge
 CTA|3139 C056|İlgili kişi|Contact|Ansprechpartner
 CUX|C504 C504 5402 6341|Para birimi|Currencies|Währungen
+DAM|7493 C821 C822 C825 C826|Hasar|Damage|Schaden
 DGS|8273 C205 C234 C223 8339 8364 8410 8126 C235 C236 8255 8325 8211|Tehlikeli madde|Dangerous goods|Gefahrgut
+DIM|6145 C211|Boyutlar|Dimensions|Abmessungen
+DLI|1073 1082|Belge satırı|Document line|Belegposition
 DLM|4455 C522 C214 4457|Teslimat sınırlaması|Delivery limitations|Lieferbeschränkungen
 DOC|C002 C503 3153 1220 1218|Belge ayrıntısı|Document details|Dokumentendetails
 DTM|C507|Tarih / saat|Date / time|Datum / Uhrzeit
 EFI|C077|Harici dosya bağlantısı|External file link|Verweis auf externe Datei
 EQA|8053 C237|Bağlı ekipman|Attached equipment|Verbundene Ausrüstung
 EQD|8053 C237 C224 8077 8249 8169|Ekipman|Equipment|Ausrüstung
+EQN|C523|Birim sayısı|Number of units|Anzahl Einheiten
 ERC|C901|Uygulama hatası|Application error|Anwendungsfehler
 FII|3035 C078 C088 3207|Banka bilgisi|Financial institution|Finanzinstitut
 FTX|4451 4453 C107 C108 3453|Serbest metin|Free text|Freier Text
+GDS|C703 C703 C703 C703 C703|Yükün niteliği|Nature of cargo|Art der Ladung
 GEI|9649 C012 7187|İşlem bilgisi|Processing information|Verarbeitungsinformation
+GID|1496 C213 C213 C213 C213 C213|Yük kalemi|Goods item|Warenposition
 GIN|7405 C208 C208 C208 C208 C208|Kimlik numarası|Identity number|Identifikationsnummer
 GIR|7297 C206 C206 C206 C206 C206|İlişkili kimlik numaraları|Related identification numbers|Zugehörige Identnummern
 GIS|C529|İşlem göstergesi|General indicator|Allgemeines Kennzeichen
 HAN|C524 C218|Elleçleme talimatı|Handling instructions|Handhabungshinweise
 IMD|7077 7081 C273 7383|Ürün tanımı|Item description|Artikelbeschreibung
 INP|C849 C522 C850 1229|Talimat|Parties and instruction|Beteiligte und Anweisung
+INV|4501 7491 4499 4503 C522|Stok hareketi|Inventory management|Bestandsführung
 LIN|1082 1229 C212 C829 1222 7083|Satır|Line item|Positionsdaten
 LOC|3227 C517 C519 C553 5479|Yer|Location|Ortsangabe
 MEA|6311 C502 C174 7383|Ölçü|Measurement|Maße
@@ -159,10 +182,14 @@ SEL|9308 C215 4517|Mühür|Seal|Siegel
 SEQ|1229 C286|Sıra bilgisi|Sequence details|Folgeangabe
 SGP|C237 7224|Yükün dağılımı|Split goods placement|Verteilung der Ladung
 STG|9421 6426 6428|Aşamalar|Stages|Stufen
+STS|C601 C555 C556 C556 C556 C556 C556|Durum|Status|Status
 TAX|5283 C241 C533 5286 C243 5305 3446 1227 5307|Vergi|Duty, tax or fee|Steuer oder Abgabe
 TDT|8051 8028 C220 C228 C040 8101 C401 C222 8281|Taşıma bilgisi|Transport details|Transportangaben
 TMD|C219 8332 8341|Taşıma hareketi|Transport movement|Transportbewegung
+TMP|6245 C239|Sıcaklık|Temperature|Temperatur
 TOD|4055 4215 C100|Teslim koşulu|Terms of delivery|Lieferbedingungen
+TPL|C222|Taşıma yeri|Transport placement|Transportplatzierung
+TSR|C536 C233 C537 C703|Taşıma hizmeti|Transport service|Transportdienst
 UCD|0085 S011|Hatalı eleman|Data element error|Fehlerhaftes Datenelement
 UCF|0048 S006 S007 0083 0085|Grup yanıtı|Group response|Gruppenantwort
 UCI|0020 S002 S003 0083 0085 0135|İletim yanıtı|Interchange response|Antwort auf Datenaustausch

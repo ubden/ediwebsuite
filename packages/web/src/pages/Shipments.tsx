@@ -5,6 +5,7 @@ import { api, useAction, useApi, useRole } from '../api.ts';
 import { date, num, t } from '../i18n.ts';
 import type { Partner, ShipmentListItem, Stored } from '../types.ts';
 import { Badge, Button, Card, cards, Choice, Dialog, Empty, LinkButton, Load, Page, SearchBox } from '../ui/kit.tsx';
+import { EventBadge } from '../ui/Reports.tsx';
 import { MessageState, ShipmentState } from '../ui/status.tsx';
 import { useFilters } from '../ui/useQueryState.ts';
 
@@ -39,7 +40,7 @@ export function ShipmentsPage() {
               {operator && <td onClick={(e) => e.stopPropagation()}>{s.status === 'sent' && !s.invoiced && <input type="checkbox" className="check" aria-label={t('Fatura için seç|Choose for invoice|Für Rechnung wählen')} checked={picked.has(s.id)} onChange={() => setPicked((o) => { const n = new Set(o); if (!n.delete(s.id)) n.add(s.id); return n; })} />}</td>}
               <td><a href={`/shipments/${s.id}`} onClick={(e) => e.preventDefault()} className="code font-semibold">{s.shipmentNo}</a><span className="code block text-muted">{s.deliveryNotes.filter(Boolean).join(', ')}</span></td>
               <td>{s.partnerName}<span className="code block text-muted">{[s.plant, s.unloadingPoint].filter(Boolean).join(' · ')}</span></td><td className="num whitespace-nowrap">{date(s.despatch.slice(0, 10))}<span className="block text-muted">{s.despatch.slice(11)}</span></td>
-              <td className="num right">{num(s.boxes)}</td><td className="num right whitespace-nowrap">{s.grossKg ? `${num(s.grossKg, 1)} kg` : ''}</td><td><ShipmentState status={s.status} />{s.invoiced && <span className="ml-1.5"><Badge>{t('Faturalı|Invoiced|Berechnet')}</Badge></span>}</td><td>{s.messageStatus && <MessageState status={s.messageStatus} />}</td>
+              <td className="num right">{num(s.boxes)}</td><td className="num right whitespace-nowrap">{s.grossKg ? `${num(s.grossKg, 1)} kg` : ''}</td><td><span className="inline-flex flex-wrap gap-1.5"><ShipmentState status={s.status} />{s.lastEvent && <EventBadge event={s.lastEvent.event} />}{s.invoiced && <Badge>{t('Faturalı|Invoiced|Berechnet')}</Badge>}</span></td><td>{s.messageStatus && <MessageState status={s.messageStatus} />}</td>
             </tr>))}</tbody></table>
       )}</Load></Card>
       <NewEmpty open={empty} onClose={() => setEmpty(false)} />

@@ -10,6 +10,7 @@ import { readFiles, sharedFiles, takeFiles } from '../files.ts';
 import type { OpenFile } from '../files.ts';
 import { size, t } from '../i18n.ts';
 import { BusinessView } from '../ui/Business.tsx';
+import type { Known } from '../ui/Business.tsx';
 import { Explain } from '../ui/Explain.tsx';
 import { Badge, Button, Card, Cells, Empty, Issues, Notice, Page, Tabs, TypePlate } from '../ui/kit.tsx';
 import { toast } from '../ui/toast.tsx';
@@ -51,7 +52,7 @@ export function ReadPage() {
   );
 }
 
-export function Reading({ r, link }: { r: ReadResult; link?: (part: string) => string | undefined }) {
+export function Reading({ r, known = {} }: { r: ReadResult; known?: Known }) {
   const [tab, setTab] = useState<string>(); const [goTo, setGoTo] = useState<{ line: number; at: number }>();
   const business = r.documents.flatMap((d) => d.business.map((b) => ({ d, b }))); const acks = r.documents.filter((d) => d.acknowledgement);
   const line = (n: number): void => { setTab('lines'); setGoTo({ line: n, at: Date.now() }); };
@@ -61,7 +62,7 @@ export function Reading({ r, link }: { r: ReadResult; link?: (part: string) => s
       ...(first === 'business' ? [{ id: 'business', label: t('İçerik|Content|Inhalt'), content: (
         <div className="flex flex-col gap-4">
           {problems > 0 && <Card><Issues list={r.issues.filter((i) => i.severity !== 'info')} onLine={line} limit={4} /></Card>}
-          {business.map(({ d, b }, i) => <Card key={i} title={<span className="flex flex-wrap items-center gap-2"><TypePlate>{d.type}</TypePlate>{t(d.title)}{d.subset && <Badge tone="brand">{d.subset}</Badge>}{d.release && <span className="code font-normal text-muted">{d.release}</span>}{d.test && <Badge tone="warn">Test</Badge>}</span>}><BusinessView doc={b} {...(link ? { link } : {})} /></Card>)}
+          {business.map(({ d, b }, i) => <Card key={i} title={<span className="flex flex-wrap items-center gap-2"><TypePlate>{d.type}</TypePlate>{t(d.title)}{d.subset && <Badge tone="brand">{d.subset}</Badge>}{d.release && <span className="code font-normal text-muted">{d.release}</span>}{d.test && <Badge tone="warn">Test</Badge>}</span>}><BusinessView doc={b} known={known} /></Card>)}
           {acks.map((d, i) => <Card key={`a${i}`} title={<span className="flex items-center gap-2"><TypePlate>{d.type}</TypePlate>{t(d.title)}</span>}>
             <Cells items={[['Yanıtladığı mesaj|Answers message|Bezug', d.acknowledgement!.ref, 'code'], ['Sonuç|Result|Ergebnis', d.acknowledgement!.status === 'accepted' ? t('Kabul|Accepted|Angenommen') : d.acknowledgement!.status === 'rejected' ? t('Ret|Rejected|Abgelehnt') : t('Alındı|Received|Empfangen')]]} />
             {d.acknowledgement!.errors.length > 0 && <ul className="mt-3 list-disc pl-5">{d.acknowledgement!.errors.map((e, n) => <li key={n}><span className="code">{e.code}</span> {e.text}{e.segment !== undefined && ` (${t('segment|segment|Segment')} ${e.segment})`}</li>)}</ul>}

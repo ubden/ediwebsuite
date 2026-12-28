@@ -9,6 +9,7 @@ import { api, refresh, useAction, useApi, useForms, useRole } from '../api.ts';
 import { SchemaForm } from '../forms/SchemaForm.tsx';
 import type { Errors } from '../forms/SchemaForm.tsx';
 import { t } from '../i18n.ts';
+import { roleNames } from '../pages/Partners.tsx';
 import type { Connection, PartnerDraft, Preset, Stored } from '../types.ts';
 import { Badge, Button, Card, Notice, Page, SaveBar, Spinner } from '../ui/kit.tsx';
 import { kindNames } from '../ui/status.tsx';
@@ -92,7 +93,7 @@ export function Wizard() {
     setErrors(undefined);
     if (step < 3) { setStep(step + 1); document.getElementById('main')?.scrollTo(0, 0); } else save.mutate();
   };
-  const form = forms.partner!; const d = draft.data;
+  const form = forms.partner!; const d = draft.data; const customer = !d || d.partner.role === 'customer';
   return (
     <Page back="/partners" title={t('Yeni ortak|New partner|Neuer Partner')} sub={d && <span>{t('Kaynak dosya|Source file|Quelldatei')}: <Link className="text-brand-text underline underline-offset-2" to={`/messages/${get('message')}`}>{d.source}</Link></span>}>
       <ol className="mb-5 flex gap-2">{stepNames.map((x, i) => (
@@ -106,19 +107,19 @@ export function Wizard() {
           {!get('message') ? (
             <Card title={t('Ortaktan bir dosyanız var mı?|Do you have a file from the partner?|Haben Sie eine Datei des Partners?')}>
               <div className="flex flex-wrap items-center gap-4" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); if (e.dataTransfer.files[0]) upload.mutate(e.dataTransfer.files[0]); }}>
-                <p className="min-w-60 flex-1 text-muted">{t('Bir çağrı (VDA 4905, 4915, DELFOR) seçin. Kimlikleri, tesisleri, boşaltma noktalarını, parçaları ve kutuları ondan alırız.|Choose a call-off (VDA 4905, 4915, DELFOR). Identifiers, plants, unloading points, parts and boxes are taken from it.|Wählen Sie einen Abruf (VDA 4905, 4915, DELFOR). Kennungen, Werke, Abladestellen, Teile und Behälter werden daraus übernommen.')}</p>
+                <p className="min-w-60 flex-1 text-muted">{t('Bir çağrı (VDA 4905, 4915, DELFOR) seçin. Kimlikleri, tesisleri, boşaltma noktalarını, parçaları ve kutuları ondan alırız. Sipariş (ORDERS) ya da nakliyecinin durum bildirimi (IFTSTA) de olur.|Choose a call-off (VDA 4905, 4915, DELFOR). Identifiers, plants, unloading points, parts and boxes are taken from it. An order (ORDERS) or the status report of a carrier (IFTSTA) works as well.|Wählen Sie einen Abruf (VDA 4905, 4915, DELFOR). Kennungen, Werke, Abladestellen, Teile und Behälter werden daraus übernommen. Eine Bestellung (ORDERS) oder die Statusmeldung eines Spediteurs (IFTSTA) geht auch.')}</p>
                 <input ref={input} type="file" className="hidden" onChange={(e) => { if (e.target.files?.[0]) upload.mutate(e.target.files[0]); e.target.value = ''; }} />
                 <Button icon={FileInput} busy={upload.isPending} onClick={() => input.current?.click()}>{t('Dosya seç|Choose a file|Datei auswählen')}</Button>
               </div>
             </Card>
-          ) : d && <Notice tone="ok" title={t('Dosya okundu|The file was read|Die Datei wurde gelesen')}>{t('{a} tesis ve {b} parça bulundu.|{a} {a?plant:plants} and {b} {b?part:parts} found.|{a} {a?Werk:Werke} und {b} {b?Teil:Teile} gefunden.', { a: d.plants.length, b: d.parts.length })}</Notice>}
-          <section>
+          ) : d && <Notice tone="ok" title={t('Dosya okundu|The file was read|Die Datei wurde gelesen')}>{!customer ? t('Gönderen: {role}. Kimlikleri sonraki adımda görürsünüz.|Sender: {role}. The next step shows its identifiers.|Absender: {role}. Der nächste Schritt zeigt die Kennungen.', { role: t(roleNames[String(d.partner.role)]!) }) : t('{a} tesis ve {b} parça bulundu.|{a} {a?plant:plants} and {b} {b?part:parts} found.|{a} {a?Werk:Werke} und {b} {b?Teil:Teile} gefunden.', { a: d.plants.length, b: d.parts.length })}</Notice>}
+          {customer && <section>
             <h2 className="mb-1 text-[1.15rem] font-semibold">{t('Hangi düzenle çalışıyor?|Which way does it work?|Wie arbeitet der Partner?')}</h2>
             <p className="mb-3 text-muted">{t('Ön ayar yalnız başlangıç değeridir, her alanı değiştirebilirsiniz. Hiçbiri firmaların onayından geçmedi.|A preset is only a start, you can change every field. None of them is certified by the companies.|Eine Vorlage ist nur ein Anfang, jedes Feld ist änderbar. Keine ist von den Firmen zertifiziert.')}</p>
             <div role="radiogroup" className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">{presets.map((p) => (
               <button key={p.id} type="button" role="radio" aria-checked={presetId === p.id} onClick={() => setPreset(presetId === p.id ? undefined : p.id)} className={clsx('rounded-lg border-2 px-3.5 py-3 text-left', presetId === p.id ? 'border-brand bg-brand-soft/50' : 'border-line bg-surface hover:border-line-strong')}>
                 <span className="block font-semibold">{p.name}</span><span className="mt-0.5 block text-[0.93rem] text-muted">{t(p.hint)}</span></button>))}</div>
-          </section>
+          </section>}
           {preset && <PresetFacts preset={preset} />}
         </div>
       )}

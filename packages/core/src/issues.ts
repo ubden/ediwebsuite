@@ -1,6 +1,7 @@
 /** Plain words for every issue code. */
 import { l, textOf } from './common.ts';
 import type { Issue, L10n, Lang } from './common.ts';
+import { ediCodes } from './edifact/codes.ts';
 import { elements } from './edifact/elements.ts';
 import { vdaLabel } from './vda/codes.ts';
 import { x12Elements } from './x12/elements.ts';
@@ -92,6 +93,17 @@ doc.older=Bu çağrı, kayıtlı çağrıdan eski. Geçerli çağrı değiştiri
 doc.unknown-partner=Gönderen {id} hiçbir ortakla eşleşmiyor.|The sender {id} does not match any partner.|Der Absender {id} passt zu keinem Partner.
 doc.unknown-part=Parça {part} ana veride yok.|Part {part} is not in the master data.|Teil {part} fehlt in den Stammdaten.
 doc.counter-reset={part} için müşteri kümülatifi sıfırladı: {old} yerine {new}.|The customer reset the cumulative quantity of {part}: {new} instead of {old}.|Der Kunde hat die Fortschrittszahl von {part} zurückgesetzt: {new} statt {old}.
+doc.stock-lost={part} için bir stok miktarı okunamadı: "{value}". Bu satır eksik.|A stock quantity of {part} cannot be read: "{value}". This row is missing.|Eine Bestandsmenge von {part} ist nicht lesbar: "{value}". Diese Zeile fehlt.
+doc.transport-problem=Taşımada sorun bildirildi ({ref}): {status}. {text}|A problem was reported for transport {ref}: {status}. {text}|Für Transport {ref} wurde ein Problem gemeldet: {status}. {text}
+doc.amount-lost={ref} belgesinin bir tutarı okunamadı: "{value}". Ödeme toplamına güvenmeyin.|An amount of document {ref} cannot be read: "{value}". Do not rely on the payment total.|Ein Betrag von Beleg {ref} ist nicht lesbar: "{value}". Verlassen Sie sich nicht auf die Zahlungssumme.
+doc.remittance-sum=Ödeme toplamı {stated}, belgelerin toplamı {counted}.|The payment total is {stated}, the documents add up to {counted}.|Die Zahlungssumme ist {stated}, die Belege ergeben {counted}.
+doc.remittance-deduction=Müşteri şu belgelerde kesinti yaptı: {list}.|The customer made deductions on: {list}.|Der Kunde hat Abzüge vorgenommen bei: {list}.
+doc.order-change={ref} siparişi değişti. Etkilenen satır sayısı: {count}.|Order {ref} has changed. Lines affected: {count}.|Bestellung {ref} wurde geändert. Betroffene Positionen: {count}.
+doc.order-cancelled={ref} siparişi iptal edildi.|Order {ref} was cancelled.|Bestellung {ref} wurde storniert.
+doc.order-lost={part} için bir sipariş değeri okunamadı: "{value}".|A value of the order for {part} cannot be read: "{value}".|Ein Wert der Bestellung für {part} ist nicht lesbar: "{value}".
+doc.unknown-shipment=Bu numaralarla bizde sevkiyat bulunamadı: {ref}.|No shipment of ours has these numbers: {ref}.|Keine Sendung von uns hat diese Nummern: {ref}.
+doc.unknown-invoice=Bu faturalar programda yok: {list}.|These invoices are not in the program: {list}.|Diese Rechnungen sind nicht im Programm: {list}.
+doc.unknown-order={ref} siparişinin kendisi gelmemiş. Önceki değerler gösterilemiyor.|Order {ref} itself has not arrived. The values before the change are not known.|Die Bestellung {ref} selbst liegt nicht vor. Die Werte vor der Änderung sind nicht bekannt.
 doc.test=Bu bir test mesajı.|This is a test message.|Dies ist eine Testnachricht.
 ship.no-items=Sevkiyatta hiç parça yok.|The shipment has no parts.|Die Sendung enthält keine Teile.
 ship.no-customer-id=Müşteri numarası eksik.|The customer number is missing.|Die Kundennummer fehlt.
@@ -172,6 +184,7 @@ export function issueText(issue: Pick<Issue, 'code' | 'params'>, lang: Lang): st
   return text[lang].replace(/\{(\w+)\}/g, (_, key: string) => {
     const v = issue.params?.[key];
     if (v === undefined) return '';
+    if (key === 'status') { const m = ediCodes['9011']?.[String(v)]; return m ? textOf(m, lang) : String(v); }
     return key === 'field' ? fieldName(issue.code, String(v), lang) : String(v);
-  });
+  }).trimEnd();
 }

@@ -55,7 +55,7 @@ export function MessagePage() {
   const archive = useAction((archived: boolean) => api.post('/api/messages/archive', { ids: [Number(id)], archived }), { then: () => void go('/messages') });
   return (
     <Load query={q}>{(m) => {
-      const parts = new Map(m.links.filter((l) => l.kind === 'call-off').map((l) => [l.text, `/call-offs/${l.id}`])); const others = m.links.filter((l) => l.kind !== 'call-off');
+      const parts = new Map(m.links.filter((l) => l.kind === 'call-off').map((l) => [l.text, `/call-offs/${l.id}`])); const others = [...new Map(m.links.filter((l) => l.kind !== 'call-off').map((l) => [`${l.kind}${l.id}`, l])).values()];
       return (
         <Page wide back="/messages" title={<span className="flex flex-wrap items-center gap-2.5"><TypePlate>{m.types || '?'}</TypePlate><span className="code">{m.ref ?? m.fileName}</span></span>} sub={<span className="flex flex-wrap items-center gap-2"><MessageState status={m.status} />{m.test && <Badge tone="warn">{t('Test mesajı|Test message|Testnachricht')}</Badge>}<span>{t(result?.documents[0]?.title ?? m.title)}</span></span>}
           actions={<>
@@ -69,7 +69,7 @@ export function MessagePage() {
           </>}>
           {m.direction === 'in' && !m.partnerId && operator && <div className="mb-4"><Notice tone="warn" title={t('Gönderen tanınmadı|Unknown sender|Unbekannter Absender')} action={<Button small onClick={() => setAssign(true)}>{t('Tanıt|Identify|Zuordnen')}</Button>}>{t('Dosya saklandı ama içeriği işlenmedi. Göndereni tanıttığınızda işlenir.|The file is kept but its content was not processed. It will be once the sender is identified.|Die Datei ist gespeichert, wurde aber nicht verarbeitet. Das geschieht, sobald der Absender zugeordnet ist.')}</Notice></div>}
           <div className="grid gap-5 xl:grid-cols-[1fr_20rem]">
-            <div className="min-w-0">{result ? <Reading r={result} link={(p) => parts.get(p)} /> : bytes.error ? <Notice tone="err">{t(bytes.error.text)}</Notice> : null}</div>
+            <div className="min-w-0">{result ? <Reading r={result} known={{ link: (p) => parts.get(p), links: m.links, orders: m.orders }} /> : bytes.error ? <Notice tone="err">{t(bytes.error.text)}</Notice> : null}</div>
             <aside className="flex flex-col gap-4">
               {m.direction === 'out' && <Way m={m} />}
               {others.length > 0 && <Card title={t('Bağlı kayıtlar|Related records|Verknüpfungen')}><ul className="flex flex-col gap-1.5">{others.map((l) => <li key={`${l.kind}${l.id}`}><Link className="text-brand-text underline underline-offset-2" to={`${linkPath[l.kind]}${l.id}`}>{l.kind === 'shipment' ? t('Sevkiyat|Shipment|Sendung') : l.kind === 'invoice' ? t('Fatura|Invoice|Rechnung') : t('Mesaj|Message|Nachricht')} <span className="code">{l.text}</span></Link></li>)}</ul></Card>}

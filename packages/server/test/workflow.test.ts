@@ -16,8 +16,8 @@ const today = new Date().toISOString().slice(0, 10);
 describe('a day at a supplier', () => {
   it('reads the demo call-offs without errors and compares the versions', async () => {
     const inbox = await w.admin.get('/api/messages?direction=in');
-    expect(inbox.items.map((m: any) => [m.types, m.status, m.errors])).toEqual([['DELFOR', 'processed', 0], ['4905', 'processed', 0], ['DELFOR', 'processed', 0], ['4905', 'processed', 0]]);
-    expect(inbox.items[0].partnerName).toBe('Sample Motors (Demo)');
+    expect(inbox.items.map((m: any) => [m.types, m.status, m.errors])).toEqual([['IFTSTA', 'attention', 0], ['INVRPT', 'processed', 0], ['DELFOR', 'processed', 0], ['4905', 'processed', 0], ['DELFOR', 'processed', 0], ['4905', 'processed', 0]]);
+    expect(inbox.items.slice(0, 3).map((m: any) => m.partnerName)).toEqual(['Demo Lojistik', 'Sample Motors (Demo)', 'Sample Motors (Demo)']);
     const list = await w.admin.get('/api/call-offs');
     expect(list).toHaveLength(5);
     const more = list.find((p: any) => p.customerPart === '4711000815A'); const same = list.find((p: any) => p.customerPart === '4711000816A'); const less = list.find((p: any) => p.customerPart === '8W0 145 299 C');
@@ -27,6 +27,11 @@ describe('a day at a supplier', () => {
     const detail = await w.admin.get(`/api/call-offs/${more.itemId}`);
     expect(detail.ledger.map((x: any) => x.kind)).toContain('shipment');
     expect(detail.history.length).toBe(2);
+    // Its carrier reports where it is, and the other customer what is in stock.
+    const [truck] = await w.admin.get('/api/shipments'); expect(truck.lastEvent.event).toMatchObject({ code: '31', times: [{ what: 'arrival', kind: 'estimated' }] });
+    expect((await w.admin.get(`/api/shipments/${truck.id}`)).events.map((e: any) => e.event.code)).toEqual(['13', '20', '31']);
+    const pin = await w.admin.get(`/api/call-offs/${list.find((p: any) => p.customerPart === 'SM-90377-A').itemId}`);
+    expect(pin.stock).toHaveLength(1); expect(pin.stock[0].item.rows.map((r: any) => [r.stockType, r.quantity, r.previous])).toEqual([['1', 5200, 7200], ['5', 500, undefined]]);
   });
 
   let id: number;

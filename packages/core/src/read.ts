@@ -9,9 +9,13 @@ import type { FileFormat } from './detect.ts';
 import { messageTitles, readEdifact, vdaSubsets } from './edifact/index.ts';
 import type { Interchange } from './edifact/index.ts';
 import { invoiceFromEdifact, invoicesFromVda } from './model/invoice.ts';
+import { orderFromEdifact } from './model/order.ts';
+import { remittanceFromEdifact } from './model/remittance.ts';
 import { scheduleFromEdifact, scheduleFromVda } from './model/schedule.ts';
 import type { EdiReadOptions } from './model/schedule.ts';
 import { shipmentFromEdifact, shipmentFromVda } from './model/shipment.ts';
+import { statusFromEdifact } from './model/status.ts';
+import { stockFromEdifact } from './model/stock.ts';
 import type { BusinessDocument } from './model/types.ts';
 import { invoiceFromX12 } from './model/x12-invoice.ts';
 import { scheduleFromX12 } from './model/x12-schedule.ts';
@@ -85,7 +89,7 @@ export function readMessage(input: Uint8Array | string, options: ReadOptions = {
     result.lines = r.lines;
     result.interchanges = r.interchanges;
     result.documents = r.messages.map((m): ReadDocument => {
-      const business = [scheduleFromEdifact(m, options, own), shipmentFromEdifact(m, options), invoiceFromEdifact(m)].filter((x) => x !== undefined);
+      const business = [scheduleFromEdifact(m, options, own), shipmentFromEdifact(m, options), invoiceFromEdifact(m), stockFromEdifact(m, own), statusFromEdifact(m, own), remittanceFromEdifact(m, own), orderFromEdifact(m, own)].filter((x) => x !== undefined);
       const subset = vdaSubsets[m.message.association.slice(0, 4)];
       const acknowledgement = readAcknowledgement(m);
       const bgm = m.message.segments.find((s) => s.tag === 'BGM');
