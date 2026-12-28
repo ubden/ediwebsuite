@@ -2,7 +2,7 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
-## Not published yet
+## 2.3.0 - 2026-12-28
 
 - **New: four more EDIFACT messages.** Stock reports (INVRPT) appear at the part, the transport status of a carrier (IFTSTA) at the shipment, a payment advice (REMADV) at the invoice with discount, deductions and the open amount, and an order change (ORDCHG) shows the old and the new value of every line. ORDERS and ORDRSP have a readable page as well. [Stock, transport, payment and order changes](https://github.com/ubden/ediwebsuite/blob/main/docs/reports.md)
 - **New:** a partner can be set up from its first order or, for a carrier, from its first status report.
