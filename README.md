@@ -1,5 +1,7 @@
 <img src="docs/images/en/banner.webp" alt="WebEDI Suite: EDI for automotive suppliers, on your own computer. Powered by Ubden®" width="100%">
 
+# WebEDI Suite: Top #1 local EDI for automotive suppliers
+
 [![Live demo](https://img.shields.io/badge/live_demo-open-e07a00)](https://ubden.github.io/ediwebsuite/?lang=en)
 [![Version](https://img.shields.io/github/v/release/ubden/ediwebsuite?label=version&color=1f4b87)](https://github.com/ubden/ediwebsuite/releases/latest)
 [![Check](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml/badge.svg)](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml)
@@ -102,14 +104,44 @@ picture or USB scanner. The label, the despatch advice and the delivery note com
 
 <img src="docs/images/en/labels.webp" alt="Labels of a shipment with a preview of a VDA 4902 label" width="100%">
 
+### Shows what partners report back
+
+Reports find their shipment, invoice, part or order by its number, whichever arrives first. They are shown there and change nothing by themselves.
+How it works is in [Stock, transport, payment and order changes](docs/reports.md).
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/en/transport.webp" alt="A shipment with the reports of the carrier: collected, delayed because of a broken down vehicle, en route"></td>
+<td width="50%"><img src="docs/images/en/payment.webp" alt="An invoice with its payment: discount, deduction, paid and open amount"></td>
+</tr>
+<tr>
+<td><b>Transport status (IFTSTA):</b> where the truck is, why it is late and when it is expected.</td>
+<td><b>Payment advice (REMADV):</b> discount, deductions with their reason, paid and open amount at the invoice.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/en/order-change.webp" alt="An order change with the old values struck through next to the new ones"></td>
+<td width="50%"><img src="docs/images/en/stock.webp" alt="The stock of a part as reported by the customer, below its call-off"></td>
+</tr>
+<tr>
+<td><b>Order change (ORDCHG):</b> the old and the new value of every line, also what was added or deleted.</td>
+<td><b>Stock report (INVRPT):</b> what the customer or the warehouse still has, next to the call-off of the part.</td>
+</tr>
+</table>
+
+### Speaks ANSI X12 as well
+
+Call-offs 830 and 862 are read like all others, with release limits and cumulative quantities. Ship notice 856 and invoice 810 come from the same shipment,
+and the receipt 997 is sent automatically if you want. More in [ANSI X12](docs/x12.md).
+
+<img src="docs/images/en/x12.webp" alt="An X12 830 planning schedule with firm quantities, production and material release" width="100%">
+
 ### And the rest
 
 | Topic | Scope |
 |---|---|
-| **Partners** | Wizard with presets, or take identifiers, plants, parts and boxes from a call-off file. A checklist shows what is missing before go-live |
+| **Partners** | Wizard with presets, or start from the first file of the partner: a call-off, an order, or the status report of a carrier. Identifiers, plants, parts and boxes are taken from it as far as it has them. A checklist shows what is missing before go-live |
 | **Connections** | OFTP2, AS2, SFTP, FTPS, e-mail, webhook, folder. The test shows each step (name, port, TLS, sign-in, file) in plain words |
 | **Invoices** | INVOIC or X12 810 from the shipment, comparison with self-billing (VDA 4908) |
-| **Reports of partners** | Stock (INVRPT) at the part, transport status (IFTSTA) at the shipment, payment advice (REMADV) at the invoice, order changes (ORDCHG) with old and new values |
 | **Integration** | REST API, signed webhooks, import from CSV and Excel with remembered columns |
 | **Operation** | Users with three roles, audit log, encrypted backup, office network with HTTPS |
 

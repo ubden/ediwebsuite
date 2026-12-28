@@ -1,5 +1,7 @@
 <img src="docs/images/tr/banner.webp" alt="WebEDI Suite: otomotiv tedarikçileri için, kendi bilgisayarınızda EDI. Powered by Ubden®" width="100%">
 
+# WebEDI Suite: otomotiv tedarikçileri için Top #1 yerel EDI
+
 [![Canlı demo](https://img.shields.io/badge/canl%C4%B1_demo-a%C3%A7-e07a00)](https://ubden.github.io/ediwebsuite/?lang=tr)
 [![Sürüm](https://img.shields.io/github/v/release/ubden/ediwebsuite?label=s%C3%BCr%C3%BCm&color=1f4b87)](https://github.com/ubden/ediwebsuite/releases/latest)
 [![Denetim](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml/badge.svg)](https://github.com/ubden/ediwebsuite/actions/workflows/check.yml)
@@ -100,14 +102,44 @@ USB okuyucuyla geri okur. Etiket, sevk bildirimi ve irsaliye aynı paketleme ver
 
 <img src="docs/images/tr/labels.webp" alt="Bir sevkiyatın etiketleri ve VDA 4902 etiketinin önizlemesi" width="100%">
 
+### Ortakların bildirimlerini yerinde gösterir
+
+Bildirim; sevkiyatı, faturayı, parçayı ya da siparişi numarasından bulur, hangisinin önce geldiği fark etmez. Yalnız orada gösterilir, kendiliğinden
+hiçbir şeyi değiştirmez. Nasıl çalıştığı [Stok, taşıma durumu, ödeme ve sipariş değişikliği](docs/tr/bildirimler.md) belgesinde.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/tr/transport.webp" alt="Nakliyecinin bildirimleriyle bir sevkiyat: teslim alındı, araç arızası yüzünden gecikti, yolda"></td>
+<td width="50%"><img src="docs/images/tr/payment.webp" alt="Ödemesiyle bir fatura: iskonto, kesinti, ödenen ve açık tutar"></td>
+</tr>
+<tr>
+<td><b>Taşıma durumu (IFTSTA):</b> araç nerede, neden gecikti, ne zaman bekleniyor.</td>
+<td><b>Ödeme bildirimi (REMADV):</b> faturada iskonto, nedeniyle kesintiler, ödenen ve açık tutar.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/images/tr/order-change.webp" alt="Eski değerleri üstü çizili, yenileri yanında bir sipariş değişikliği"></td>
+<td width="50%"><img src="docs/images/tr/stock.webp" alt="Müşterinin bildirdiği parça stoku, çağrının altında"></td>
+</tr>
+<tr>
+<td><b>Sipariş değişikliği (ORDCHG):</b> her satırın eski ve yeni değeri, eklenen ve silinen satırlar.</td>
+<td><b>Stok raporu (INVRPT):</b> müşteride ya da depoda kalan miktar, parçanın çağrısının yanında.</td>
+</tr>
+</table>
+
+### ANSI X12 de konuşur
+
+830 ve 862 çağrıları diğerleri gibi okunur, onay sınırları ve kümülatifleriyle. 856 sevk bildirimi ve 810 faturası aynı sevkiyattan çıkar, 997 alındı
+bildirimi isterseniz kendiliğinden gönderilir. Ayrıntı [ANSI X12](docs/tr/x12.md) belgesinde.
+
+<img src="docs/images/tr/x12.webp" alt="Kesin miktarları, üretim ve malzeme onayıyla bir X12 830 çağrısı" width="100%">
+
 ### Ve kalanı
 
 | Konu | Kapsam |
 |---|---|
-| **Ortaklar** | Hazır ayarlı sihirbaz. Kimlikler, tesisler, parçalar ve kutular bir çağrı dosyasından da alınabilir. Canlıya geçmeden neyin eksik olduğu listelenir |
+| **Ortaklar** | Hazır ayarlı sihirbaz ya da ortağın ilk dosyası: çağrı, sipariş veya nakliyecinin durum bildirimi. Kimlikler, tesisler, parçalar ve kutular dosyada olduğu kadarıyla alınır. Canlıya geçmeden neyin eksik olduğu listelenir |
 | **Bağlantılar** | OFTP2, AS2, SFTP, FTPS, e-posta, webhook, klasör. Test her adımı (ad, kapı, TLS, giriş, dosya) düz dille gösterir |
 | **Fatura** | Sevkiyattan INVOIC ya da X12 810, müşterinin kestiği alacakla (VDA 4908) karşılaştırma |
-| **Ortakların bildirimleri** | Stok (INVRPT) parçada, taşıma durumu (IFTSTA) sevkiyatta, ödeme bildirimi (REMADV) faturada, sipariş değişikliği (ORDCHG) eski ve yeni değerlerle |
 | **Entegrasyon** | REST API, imzalı webhook, CSV ve Excel aktarımı (sütun eşlemesi hatırlanır) |
 | **İşletme** | Üç yetkili kullanıcılar, denetim kaydı, şifreli yedek, HTTPS ile ofis ağı |
 
