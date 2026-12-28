@@ -2,7 +2,7 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
-## Not published yet
+## 2.2.0 - 2026-12-28
 
 - **New: ANSI X12.** Call-offs 830 and 862 are read, explained field by field and shown with their cumulative position. Ship notice 856, invoice 810 and the receipt 997 are written, answers with 997, 824 and TA1 are read. A partner can be set up from its first X12 file. [ANSI X12](https://github.com/ubden/ediwebsuite/blob/main/docs/x12.md)
 - **Fixed:** a demand line with an unreadable quantity or date in a VDA or EDIFACT call-off was taken as 0 or left out, without a clear message. It is now an open point on the message, and CONTRL rejects an unreadable quantity.
