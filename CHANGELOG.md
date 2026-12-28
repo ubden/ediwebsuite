@@ -2,10 +2,10 @@
 
 The program looks for the newest version on GitHub and can install it from the page *About*. The numbers follow [semantic versioning](https://semver.org).
 
-## Not published yet
+## 2.1.0 - 2026-12-28
 
-- **New: WebEDI as an app** on phones, tablets and computers. *Install as an app* in the user menu shows a QR code and the steps. On phones the lists are cards, the main pages are in a bar at the bottom, and labels are read with the camera first. On Android other apps can share a file with WebEDI. Without a connection the app says so and continues by itself. [Phone and tablet](docs/phone.md)
-- **New, for those who want it: Docker and PostgreSQL.** An image, a file for Docker Compose with PostgreSQL and HTTPS, and PostgreSQL also without Docker. Nothing changes for the installation with the start file, it keeps its SQLite file. A backup fits both. [Docker and PostgreSQL](docs/docker.md)
+- **New: WebEDI as an app** on phones, tablets and computers. *Install as an app* in the user menu shows a QR code and the steps. On phones the lists are cards, the main pages are in a bar at the bottom, and labels are read with the camera first. On Android other apps can share a file with WebEDI. Without a connection the app says so and continues by itself. [Phone and tablet](https://github.com/ubden/ediwebsuite/blob/main/docs/phone.md)
+- **New, for those who want it: Docker and PostgreSQL.** An image, a file for Docker Compose with PostgreSQL and HTTPS, and PostgreSQL also without Docker. Nothing changes for the installation with the start file, it keeps its SQLite file. A backup fits both. [Docker and PostgreSQL](https://github.com/ubden/ediwebsuite/blob/main/docs/docker.md)
 - **Changed:** the certificate for the office network is made once more, so that phones can trust it. Every browser in the office asks one more time.
 - **Fixed:** after reloading a page several times in a row it could wait for some seconds before it showed its data.
 
