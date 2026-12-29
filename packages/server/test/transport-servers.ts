@@ -3,8 +3,8 @@ import { createServer } from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
 import { TLSSocket, createSecureContext } from 'node:tls';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { generateIdentity, toPem } from '@webedi/protocols';
 import ssh2 from 'ssh2';
 import type { AuthContext, Connection as SshConnection } from 'ssh2';
@@ -147,42 +147,83 @@ export async function sftpServer(hostKeys: ('ed25519' | 'rsa' | 'ecdsa')[] = ['e
 
 // ------------------------------------------------------------ FTP
 
-export interface FtpTest { port: number; files: Map<string, RemoteEntry>; commands: string[]; reads: string[]; rules: { onStore?: (path: string, size: number, cut: () => void) => void; onList?: () => void; noSize?: boolean }; put(path: string, bytes: Uint8Array): void; close(): Promise<void> }
-/** What ftp-srv cannot do: exact dates (MLSD), and going away in the middle of a file. Without TLS, every password is right. */
-export async function ftpServer(): Promise<FtpTest> {
-  const sockets = new Set<Socket>(); const dirs = new Set(['/', '/in', '/out', '/home']);
+export interface FtpTest {
+  port: number; files: Map<string, RemoteEntry>; commands: string[]; reads: string[]; /** The passwords as they came. */ tries: string[];
+  rules: { onStore?: (path: string, size: number, cut: () => void) => void; onList?: () => void; noSize?: boolean }; put(path: string, bytes: Uint8Array): void; close(): Promise<void>;
+}
+/** With `dir` the files are in that folder on disk, and the listing is the old one of `ls`: only minutes, no exact dates. Without `password` every password is right. */
+export interface FtpOptions { dir?: string | undefined; password?: string | undefined; tls?: Tls | undefined; implicit?: boolean | undefined }
+
+interface Files { stat(path: string): { dir: boolean; size: number; mtime: number } | undefined; names(dir: string): string[]; read(path: string): Buffer; write(path: string, bytes: Buffer): void; append(path: string, bytes: Buffer): void; rename(from: string, to: string): void; remove(path: string): void; makeDir(path: string): void }
+const parent = (path: string): string => path.slice(0, path.lastIndexOf('/')) || '/';
+function inMemory(files: FtpTest['files'], put: FtpTest['put']): Files {
+  const dirs = new Set(['/', '/in', '/out', '/home']);
+  return {
+    stat(path) { const f = files.get(path); return f ? { dir: false, size: f.bytes.length, mtime: f.mtime } : dirs.has(path) ? { dir: true, size: 0, mtime: 0 } : undefined; },
+    names: (dir) => [...files.keys()].filter((p) => parent(p) === dir).map((p) => posix.basename(p)), read: (path) => files.get(path)!.bytes, write: put,
+    append(path, bytes) { const f = files.get(path)!; f.bytes = Buffer.concat([f.bytes, bytes]); }, rename(from, to) { files.set(to, files.get(from)!); files.delete(from); }, remove: (path) => { files.delete(path); }, makeDir: (path) => { dirs.add(path); },
+  };
+}
+function onDisk(root: string): Files {
+  const at = (path: string): string => join(root, path);
+  return {
+    stat(path) { const s = statSync(at(path), { throwIfNoEntry: false }); return s && { dir: s.isDirectory(), size: s.size, mtime: Math.floor(s.mtimeMs / 1000) }; },
+    names: (dir) => readdirSync(at(dir)), read: (path) => readFileSync(at(path)), write: (path, bytes) => { writeFileSync(at(path), bytes); }, append: (path, bytes) => { appendFileSync(at(path), bytes); },
+    rename: (from, to) => { renameSync(at(from), at(to)); }, remove: (path) => { rmSync(at(path)); }, makeDir: (path) => { mkdirSync(at(path)); },
+  };
+}
+
+/** FTP, on request with TLS from the start (`implicit`) or after AUTH TLS. It wants a sign-in first, and with TLS also encrypted data connections. */
+export async function ftpServer(options: FtpOptions = {}): Promise<FtpTest> {
+  const { dir, password, tls, implicit = false } = options; const sockets = new Set<Socket>();
   const t: FtpTest = {
-    port: 0, files: new Map(), commands: [], reads: [], rules: {}, put(path, bytes) { t.files.set(path, { bytes: Buffer.from(bytes), mtime: Math.floor(Date.now() / 1000) }); },
+    port: 0, files: new Map(), commands: [], reads: [], tries: [], rules: {}, put(path, bytes) { t.files.set(path, { bytes: Buffer.from(bytes), mtime: Math.floor(Date.now() / 1000) }); },
     close: async () => { for (const s of sockets) s.destroy(); await new Promise<void>((r) => { server.close(() => r()); }); },
   };
-  const keep = (s: Socket): void => { sockets.add(s); s.on('close', () => sockets.delete(s)).on('error', () => undefined); };
-  const server = createServer((c) => {
-    keep(c); let cwd = '/home'; let from = ''; let data: Promise<Socket> | undefined;
-    const say = (x: string): void => { if (!c.destroyed) c.write(`${x}\r\n`); }; const full = (p: string): string => (p.startsWith('/') ? p : `${cwd === '/' ? '' : cwd}/${p}`);
+  const store = dir === undefined ? inMemory(t.files, t.put) : onDisk(dir);
+  const keep = <S extends Socket>(s: S): S => { sockets.add(s); s.on('close', () => sockets.delete(s)).on('error', () => undefined); return s; };
+  const context = tls && createSecureContext(tls); const secure = (raw: Socket): Socket => keep(new TLSSocket(raw, { isServer: true, secureContext: context! }));
+  const stamp = (mtime: number): string => new Date(mtime * 1000).toISOString().replace(/\D/g, '').slice(0, 14);
+  /** As `ls -l`: the time for the last months, the year for everything older. */
+  const line = (name: string, f: { dir: boolean; size: number; mtime: number }): string => {
+    const [, day, month, year, time] = new Date(f.mtime * 1000).toUTCString().split(' '); const recent = Date.now() - f.mtime * 1000 < 180 * 86_400_000;
+    return `${f.dir ? 'd' : '-'}rw-r--r-- 1 edi edi ${String(f.size).padStart(12)} ${month} ${day} ${recent ? time!.slice(0, 5) : ` ${year}`} ${name}\r\n`;
+  };
+  const server = createServer((raw) => {
+    keep(raw); let c = implicit ? secure(raw) : raw; let encrypted = implicit; let hidden = false; let signedIn = false;
+    let cwd = dir === undefined ? '/home' : '/'; let from = ''; let data: Promise<Socket> | undefined; let rest = '';
+    const say = (x: string): void => { if (!c.destroyed) c.write(`${x}\r\n`); };
     const transfer = (use: (d: Socket) => void): void => { say('150 go'); void data?.then(use); };
-    say('220 hello');
-    let rest = '';
-    c.on('data', (b) => { rest += b.toString('utf8'); const lines = rest.split('\r\n'); rest = lines.pop()!; lines.forEach(command); });
-    function command(line: string): void {
-      const at = line.indexOf(' '); const [name, arg] = at < 0 ? [line, ''] : [line.slice(0, at), line.slice(at + 1)]; const path = full(arg); const f = t.files.get(path);
-      t.commands.push(name === 'PASS' ? name : line);
+    const hear = (b: Buffer): void => { rest += b.toString('utf8'); const lines = rest.split('\r\n'); rest = lines.pop()!; lines.forEach(command); };
+    c.on('data', hear); say('220 hello');
+    function command(text: string): void {
+      const at = text.indexOf(' '); const [name, arg] = at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)]; const path = posix.resolve(cwd, arg); const f = store.stat(path); const file = f?.dir === false ? f : undefined;
+      t.commands.push(name === 'PASS' ? name : text);
+      if (!signedIn && !['AUTH', 'USER', 'PASS', 'FEAT', 'OPTS', 'PBSZ', 'PROT'].includes(name)) { say('530 sign in first'); return; }
       switch (name) {
-        case 'USER': say('331 password'); break; case 'PASS': say('230 in'); break; case 'PWD': say(`257 "${cwd}" is here`); break;
-        case 'FEAT': say('211-Features\r\n MLST size*;modify*;type*;\r\n SIZE\r\n MDTM\r\n211 End'); break;
-        case 'CWD': if (dirs.has(path)) { cwd = path; say('250 ok'); } else say('550 Failed to change directory.'); break;
-        case 'MKD': dirs.add(path); say(`257 "${path}"`); break;
-        case 'EPSV': data = new Promise((r) => { const d = createServer((s) => { keep(s); d.close(); r(s); }); void listen(d).then((port) => say(`229 Entering (|||${port}|)`)); }); break;
-        case 'MLSD': t.rules.onList?.(); transfer((d) => { d.end([...t.files].filter(([p]) => p.slice(0, p.lastIndexOf('/')) === cwd).map(([p, x]) => `type=file;size=${x.bytes.length};modify=${new Date(x.mtime * 1000).toISOString().replace(/\D/g, '').slice(0, 14)}; ${p.slice(p.lastIndexOf('/') + 1)}\r\n`).concat('type=dir;modify=20200101000000; sub\r\n').join('')); say('226 done'); }); break;
-        case 'SIZE': if (t.rules.noSize) say('502 unknown'); else say(f ? `213 ${f.bytes.length}` : '550 Could not get file size.'); break;
-        case 'RETR': if (!f) say('550 no such file'); else { t.reads.push(path); transfer((d) => { d.end(f.bytes); say('226 done'); }); } break;
-        case 'STOR': if (!dirs.has(path.slice(0, path.lastIndexOf('/')))) say('553 Could not create file.'); else transfer((d) => {
-          const parts: Buffer[] = []; let gone = false; t.put(path, Buffer.alloc(0));
-          d.on('data', (x: Buffer) => { parts.push(x); t.files.get(path)!.bytes = Buffer.concat(parts); t.rules.onStore?.(path, t.files.get(path)!.bytes.length, () => { gone = true; c.destroy(); d.destroy(); }); }).on('end', () => { d.end(); if (!gone) say('226 stored'); });
+        case 'AUTH': if (!tls || encrypted) say('502 no'); else { say('234 go'); c.off('data', hear); rest = ''; encrypted = true; c = secure(c); c.on('data', hear); } break;
+        case 'PROT': if (encrypted && arg === 'P') { hidden = true; say('200 ok'); } else say('536 no'); break;
+        case 'USER': say('331 password'); break;
+        case 'PASS': t.tries.push(arg); signedIn = password === undefined || arg === password; say(signedIn ? '230 in' : `530 Login incorrect for ${arg}`); break;
+        case 'PWD': say(`257 "${cwd}" is here`); break;
+        case 'FEAT': say(`211-Features\r\n${dir === undefined ? ' MLST size*;modify*;type*;\r\n' : ''} SIZE\r\n MDTM\r\n211 End`); break;
+        case 'CWD': if (f?.dir) { cwd = path; say('250 ok'); } else say('550 Failed to change directory.'); break;
+        case 'MKD': if (f) say('550 there already'); else { store.makeDir(path); say(`257 "${path}"`); } break;
+        case 'EPSV': if (encrypted && !hidden) say('522 PROT P first'); else data = new Promise((r) => { const d = createServer((s) => { d.close(); r(hidden ? secure(keep(s)) : keep(s)); }); void listen(d).then((port) => say(`229 Entering (|||${port}|)`)); }); break;
+        case 'MLSD': if (dir !== undefined) { say('500 unknown'); break; }
+          t.rules.onList?.(); transfer((d) => { d.end(store.names(cwd).map((x) => { const s = store.stat(posix.join(cwd, x))!; return `type=file;size=${s.size};modify=${stamp(s.mtime)}; ${x}\r\n`; }).concat('type=dir;modify=20200101000000; sub\r\n').join('')); say('226 done'); }); break;
+        case 'LIST': transfer((d) => { d.end(store.names(cwd).map((x) => line(x, store.stat(posix.join(cwd, x))!)).join('')); say('226 done'); }); break;
+        case 'SIZE': if (t.rules.noSize) say('502 unknown'); else say(file ? `213 ${file.size}` : '550 Could not get file size.'); break;
+        case 'MDTM': say(file ? `213 ${stamp(file.mtime)}` : '550 no such file'); break;
+        case 'RETR': if (!file) say('550 no such file'); else { t.reads.push(path); transfer((d) => { d.end(store.read(path)); say('226 done'); }); } break;
+        case 'STOR': if (!store.stat(parent(path))?.dir) say('553 Could not create file.'); else transfer((d) => {
+          let size = 0; let gone = false; store.write(path, Buffer.alloc(0));
+          d.on('data', (x: Buffer) => { store.append(path, x); size += x.length; t.rules.onStore?.(path, size, () => { gone = true; c.destroy(); d.destroy(); }); }).on('end', () => { d.end(); if (!gone) say('226 stored'); });
         }); break;
-        case 'RNFR': from = path; say('350 and?'); break;
-        case 'RNTO': t.files.set(path, t.files.get(from)!); t.files.delete(from); say('250 ok'); break;
-        case 'DELE': say(t.files.delete(path) ? '250 ok' : '550 no such file'); break;
-        default: say(['TYPE', 'STRU', 'OPTS'].includes(name!) ? '200 ok' : '500 unknown');
+        case 'RNFR': from = path; say(f ? '350 and?' : '550 no such file'); break;
+        case 'RNTO': store.rename(from, path); say('250 ok'); break;
+        case 'DELE': if (file) store.remove(path); say(file ? '250 ok' : '550 no such file'); break;
+        default: say(['TYPE', 'STRU', 'OPTS', 'PBSZ'].includes(name!) ? '200 ok' : '500 unknown');
       }
     }
   });

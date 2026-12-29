@@ -1,10 +1,8 @@
-/** FTP and FTPS: ftp-srv with a folder on disk, and a small server for what ftp-srv cannot do. */
+/** FTP and FTPS: a server with a folder on disk and old listings, and one with exact dates that can go away in the middle. */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import type { AddressInfo, Server } from 'node:net';
 import { join } from 'node:path';
 import type { PeerCertificate } from 'node:tls';
-import { FtpSrv } from 'ftp-srv';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { rowOf } from '../src/master.ts';
 import { asTransportError, openConnection } from '../src/transport/driver.ts';
@@ -21,13 +19,8 @@ let n = 0; const fresh = (): Buffer => Buffer.concat([delfor, Buffer.from(`\r\n$
 interface Disk { port: number; dir: string; tries: string[]; files(sub: string): string[] }
 async function disk(tls?: Tls, implicit = false): Promise<Disk> {
   const dir = temporary(); for (const d of ['in', 'out']) mkdirSync(join(dir, d));
-  const silent: Record<string, unknown> = Object.fromEntries(['trace', 'debug', 'info', 'warn', 'error'].map((k) => [k, () => undefined])); silent.child = () => silent;
-  const server = new FtpSrv({ url: `${implicit ? 'ftps' : 'ftp'}://127.0.0.1:0`, pasv_url: '127.0.0.1', pasv_min: 20_000 + Math.floor(Math.random() * 20_000), log: silent, ...(tls ? { tls: { cert: tls.cert, key: tls.key } } : {}) });
-  const d: Disk = { port: 0, dir, tries: [], files: (sub) => readdirSync(join(dir, sub)).sort() };
-  server.on('login', ({ password }, resolve, reject) => { d.tries.push(password); if (password === secret) resolve({ root: dir }); else reject(new Error(`Login incorrect for ${password}`)); }).on('client-error', () => undefined);
-  await server.listen(); d.port = ((server as unknown as { server: Server }).server.address() as AddressInfo).port;
-  stops.push(async () => { await server.close(); rmSync(dir, { recursive: true, force: true }); });
-  return d;
+  const t = await ftpServer({ dir, password: secret, tls, implicit }); stops.push(async () => { await t.close(); rmSync(dir, { recursive: true, force: true }); });
+  return { port: t.port, dir, tries: t.tries, files: (sub) => readdirSync(join(dir, sub)).sort() };
 }
 const settings = (port: number, more: Record<string, unknown> = {}): Record<string, unknown> => ({ name: `FTP ${Math.random()}`, kind: 'ftp', host: '127.0.0.1', port, security: 'explicit', user: 'edi', password: secret, outDir: 'in', inDir: '/out', afterRead: 'delete', ...more });
 
